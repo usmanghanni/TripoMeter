@@ -1,26 +1,47 @@
-<scroll-view fill class="bg-theme-background">
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
+@use('App\Support\LocalTime')
+<scroll-view fill class="{{ $ui->screen() }}">
     @if ($this->trip)
-        <column class="gap-4 p-6">
+        <column class="w-full gap-4 px-5 py-4">
             <text class="text-sm text-theme-on-surface-variant">
-                {{ $this->trip->started_at->format('D j M Y, H:i') }}{{ $this->trip->ended_at ? ' – '.$this->trip->ended_at->format('H:i') : ' · recording' }}
+                {{ LocalTime::of($this->trip->started_at)->format('D j M Y, H:i') }}{{ $this->trip->ended_at ? ' – '.LocalTime::of($this->trip->ended_at)->format('H:i') : ' · recording' }}
             </text>
 
+            @if ($this->timeline->hasRoute())
+                <column class="{{ $ui->card() }} items-center gap-3">
+                    <text class="w-full text-base font-bold text-theme-on-surface">Route by speed</text>
+                    <native:trip-map
+                        :key="'trip-map'"
+                        class="h-[260] w-full"
+                        :segments="$this->mapSegments"
+                        @press="openMap"
+                        a11y-label="Map of the route, coloured by speed. Opens full screen"
+                    />
+                    <row class="w-full gap-2">
+                        <button variant="secondary" @press="openMap" a11y-hint="Full screen, with zoom" class="flex-1">Open map</button>
+                        <button variant="ghost" @press="openRouteInMaps" a11y-hint="Opens the route in Google Maps" class="flex-1">Google Maps</button>
+                    </row>
+                </column>
+            @endif
+
             <row class="w-full gap-3">
-                <column class="flex-1 rounded-2xl bg-theme-surface p-4">
+                <column class="{{ $ui->tile() }}">
                     <text class="text-xs text-theme-on-surface-variant">Distance</text>
                     <text class="text-xl font-bold text-theme-on-surface">{{ number_format($this->settings->distance($this->trip->distance_m), 2) }} {{ $this->settings->distanceUnit() }}</text>
                 </column>
-                <column class="flex-1 rounded-2xl bg-theme-surface p-4">
+                <column class="{{ $ui->tile() }}">
                     <text class="text-xs text-theme-on-surface-variant">Duration</text>
                     <text class="text-xl font-bold text-theme-on-surface">{{ $this->trip->duration_label }}</text>
                 </column>
             </row>
             <row class="w-full gap-3">
-                <column class="flex-1 rounded-2xl bg-theme-surface p-4">
+                <column class="{{ $ui->tile() }}">
                     <text class="text-xs text-theme-on-surface-variant">Average</text>
                     <text class="text-xl font-bold text-theme-on-surface">{{ number_format($this->settings->speed($this->trip->average_speed_mps), 0) }} {{ $this->settings->speedUnit() }}</text>
                 </column>
-                <column class="flex-1 rounded-2xl bg-theme-surface p-4">
+                <column class="{{ $ui->tile() }}">
                     <text class="text-xs text-theme-on-surface-variant">Top speed</text>
                     <text class="text-xl font-bold text-theme-on-surface">{{ number_format($this->settings->speed($this->trip->max_speed_mps), 0) }} {{ $this->settings->speedUnit() }}</text>
                 </column>
@@ -28,7 +49,6 @@
 
             @if ($this->timeline->hasRoute())
                 @php
-                    $route = $this->timeline->route();
                     $speedBars = $this->timeline->speedBars();
                     $secondsByBand = $this->timeline->secondsByBand();
                     $movingSeconds = max(1, array_sum($secondsByBand));
@@ -36,18 +56,8 @@
                     $distanceUnit = $this->settings->distanceUnit();
                 @endphp
 
-                <column class="w-full items-center gap-3 rounded-2xl bg-theme-surface p-4">
-                    <text class="w-full text-sm font-bold text-theme-on-surface">Route by speed</text>
-                    <stack class="w-[{{ \App\Support\TripTimeline::ROUTE_WIDTH }}] h-[{{ $route['height'] }}]" a11y-label="Route map coloured by speed. Larger dots mark the start and the end">
-                        @foreach ($route['dots'] as $dot)
-                            <circle :width="$dot['size']" :height="$dot['size']" class="absolute top-[{{ $dot['y'] }}] left-[{{ $dot['x'] }}] {{ $dot['color'] }}" />
-                        @endforeach
-                    </stack>
-                    <button variant="ghost" @press="openRouteInMaps" class="w-full" a11y-hint="Opens the route in Google Maps">Open in Google Maps</button>
-                </column>
-
-                <column class="w-full gap-2 rounded-2xl bg-theme-surface p-4" a11y-label="Average speed over time bar chart">
-                    <text class="text-sm font-bold text-theme-on-surface">Speed over time</text>
+                <column class="{{ $ui->card() }} gap-2" a11y-label="Average speed over time bar chart">
+                    <text class="text-base font-bold text-theme-on-surface">Speed over time</text>
                     <row class="w-full h-[{{ \App\Support\TripTimeline::CHART_HEIGHT }}] items-end gap-[2]">
                         @foreach ($speedBars as $bar)
                             <column class="flex-1 h-[{{ max($bar['height'], 1) }}] rounded-t-sm {{ $bar['height'] > 0 ? $bar['color'] : 'bg-theme-outline' }}" a11y-label="{{ $bar['a11y'] }}" />
@@ -59,8 +69,8 @@
                     </row>
                 </column>
 
-                <column class="w-full gap-2 rounded-2xl bg-theme-surface p-4">
-                    <text class="text-sm font-bold text-theme-on-surface">Time at each speed</text>
+                <column class="{{ $ui->card() }} gap-2">
+                    <text class="text-base font-bold text-theme-on-surface">Time at each speed</text>
                     @foreach ($this->timeline->legend() as $entry)
                         <row class="w-full items-center gap-3">
                             <circle :width="12" :height="12" class="{{ $entry['color'] }}" />
@@ -73,8 +83,8 @@
                     @endforeach
                 </column>
 
-                <column class="w-full gap-1 rounded-2xl bg-theme-surface p-4">
-                    <text class="text-sm font-bold text-theme-on-surface">Timeline</text>
+                <column class="{{ $ui->card() }} gap-1">
+                    <text class="text-base font-bold text-theme-on-surface">Timeline</text>
                     <text class="text-xs text-theme-on-surface-variant">Tap a stretch to see where it was on a map.</text>
                     @foreach ($this->timeline->segments() as $index => $segment)
                         <row

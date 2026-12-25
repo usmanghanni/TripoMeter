@@ -50,7 +50,7 @@ class OilChange
             : $intervalKm;
         $remainingKm = $dueKm !== null && $odometer ? $dueKm - $odometer['km'] : null;
         $dueOn = $intervalMonths > 0 ? $last->spent_on->copy()->addMonthsNoOverflow($intervalMonths) : null;
-        $daysLeft = $dueOn ? (int) floor(today()->diffInDays($dueOn, false)) : null;
+        $daysLeft = $dueOn ? (int) floor(LocalTime::today()->diffInDays($dueOn, false)) : null;
 
         $fractions = array_filter([
             $remainingKm !== null && $spanKm > 0 ? $remainingKm / $spanKm : null,
@@ -79,12 +79,13 @@ class OilChange
     {
         $status = self::status();
         $lastId = self::lastOilChange()?->id;
+        $cacheKey = self::REMINDED_CACHE_KEY.'.'.Vehicle::current()->id;
 
-        if (! $status || ! $status['is_due_soon'] || Cache::get(self::REMINDED_CACHE_KEY) === $lastId) {
+        if (! $status || ! $status['is_due_soon'] || Cache::get($cacheKey) === $lastId) {
             return false;
         }
 
-        Cache::forever(self::REMINDED_CACHE_KEY, $lastId);
+        Cache::forever($cacheKey, $lastId);
         SpeedTracker::notify('Oil change due', self::summary($status));
 
         return true;

@@ -1,5 +1,23 @@
 {
     "namespace": "SpeedTracker",
+    "components": [
+        {
+            "type": "trip_map",
+            "element": "App\\SpeedTracker\\Elements\\TripMap",
+            "blade": "App\\SpeedTracker\\Components\\TripMap",
+            "android_renderer": "com.app.plugins.speedtracker.ui.TripMapRenderer",
+            "ios_renderer": "TripMapRenderer",
+            "self_closing": true
+        },
+        {
+            "type": "speed_dial",
+            "element": "App\\SpeedTracker\\Elements\\SpeedDial",
+            "blade": "App\\SpeedTracker\\Components\\SpeedDial",
+            "android_renderer": "com.app.plugins.speedtracker.ui.SpeedDialRenderer",
+            "ios_renderer": "SpeedDialRenderer",
+            "self_closing": true
+        }
+    ],
     "bridge_functions": [
         {
             "name": "Geolocation.WatchPosition",
@@ -104,6 +122,22 @@
             "description": "Installed version name, version code and whether it is a debug build"
         },
         {
+            "name": "SpeedTracker.DownloadUpdate",
+            "android": "com.app.plugins.speedtracker.SpeedTrackerUpdates.DownloadUpdate",
+            "description": "Download a new version of the app (fires UpdateProgress); Android only"
+        },
+        {
+            "name": "SpeedTracker.InstallUpdate",
+            "android": "com.app.plugins.speedtracker.SpeedTrackerUpdates.InstallUpdate",
+            "description": "Install a downloaded version; Android only"
+        },
+        {
+            "name": "SpeedTracker.TimeZone",
+            "android": "com.app.plugins.speedtracker.SpeedTrackerFunctions.TimeZone",
+            "ios": "SpeedTrackerFunctions.TimeZone",
+            "description": "The phone's timezone identifier, for showing local times"
+        },
+        {
             "name": "SpeedTracker.NativeTrips",
             "android": "com.app.plugins.speedtracker.SpeedTrackerTrips.NativeTrips",
             "ios": "SpeedTrackerFunctions.NativeTrips",
@@ -137,16 +171,24 @@
             "android.permission.ACCESS_BACKGROUND_LOCATION",
             "android.permission.ACTIVITY_RECOGNITION",
             "com.google.android.gms.permission.ACTIVITY_RECOGNITION",
-            "android.permission.RECEIVE_BOOT_COMPLETED"
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
         ],
         "dependencies": {
             "implementation": [
-                "com.google.android.gms:play-services-location:21.3.0"
+                "com.google.android.gms:play-services-location:21.3.0",
+                "org.maplibre.gl:android-sdk:11.11.0"
             ]
         },
         "receivers": [
             {
                 "name": "com.app.plugins.speedtracker.SpeedTrackerDrivingReceiver",
+                "exported": false
+            },
+            {
+                "name": "com.app.plugins.speedtracker.SpeedTrackerUpdateReceiver",
                 "exported": false
             },
             {
@@ -191,6 +233,7 @@
     },
     "events": [
         "App\\SpeedTracker\\Events\\FileSaved",
-        "App\\SpeedTracker\\Events\\FilePicked"
+        "App\\SpeedTracker\\Events\\FilePicked",
+        "App\\SpeedTracker\\Events\\UpdateProgress"
     ]
 }

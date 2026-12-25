@@ -108,9 +108,17 @@ class VehicleForm extends NativeComponent
             return;
         }
 
+        if ($vehicle->trips()->whereNull('ended_at')->exists()) {
+            Dialog::alert('Trip in progress', "Stop the trip being recorded for {$vehicle->name} before deleting it.");
+
+            return;
+        }
+
         Dialog::alert(
             "Delete {$vehicle->name}?",
-            "This also deletes its {$vehicle->trips_count} trips, {$vehicle->fuel_fills_count} fill-ups and {$vehicle->expenses_count} expenses.",
+            "This also deletes its {$vehicle->trips_count} ".str('trip')->plural($vehicle->trips_count)
+                .", {$vehicle->fuel_fills_count} ".str('fill-up')->plural($vehicle->fuel_fills_count)
+                ." and {$vehicle->expenses_count} ".str('expense')->plural($vehicle->expenses_count).'.',
             ['Cancel', 'Delete'],
         )
             ->id('delete-vehicle')

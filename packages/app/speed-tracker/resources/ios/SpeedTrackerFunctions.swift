@@ -269,6 +269,13 @@ enum SpeedTrackerFunctions {
         }
     }
 
+    /// The phone's timezone, so PHP can show local times.
+    class TimeZone: BridgeFunction {
+        func execute(parameters: [String: Any]) throws -> [String: Any] {
+            return ["id": Foundation.TimeZone.current.identifier]
+        }
+    }
+
     /// Android only: the widget and driving detection start trips natively.
     class NativeTrips: BridgeFunction {
         func execute(parameters: [String: Any]) throws -> [String: Any] {

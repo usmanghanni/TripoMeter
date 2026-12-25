@@ -7,18 +7,22 @@ use App\Models\Trip;
 use App\SpeedTracker\SpeedTracker;
 use App\Support\FuelForecast;
 use App\Support\NativeTrips;
+use App\Support\Navigation;
 use App\Support\OilChange;
+use App\Support\Polyline;
 use App\Support\SwitchesVehicle;
 use App\Support\TripMeter;
 use App\Support\UpdateCheck;
+use App\Support\UpdatesItself;
 use App\Tasks\CheckForUpdate;
 use App\Tasks\LookUpSpeedLimit;
+use App\Tasks\PlanRoute;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
 use Native\Mobile\Attributes\Poll;
 use Native\Mobile\Edge\NativeComponent;
-use Native\Mobile\Facades\Browser;
 use Native\Mobile\Facades\Geolocation;
 use Native\Mobile\Facades\Haptics;
 use Native\Mobile\Facades\System;
@@ -28,10 +32,37 @@ class Speedometer extends NativeComponent
     use SwitchesVehicle {
         switchVehicle as private switchToVehicle;
     }
+    use UpdatesItself;
 
     private const LIMIT_LOOKUP_DISTANCE_M = 150;
 
     private const LIMIT_LOOKUP_SECONDS = 60;
+
+    /**
+     * Speeds at the end of the dial, in the display unit.
+     */
+    private const DIAL_MAX = ['kmh' => 180, 'mph' => 120];
+
+    /**
+     * Below this (m/s) a GPS heading is noise, so the last one is kept.
+     */
+    private const MIN_HEADING_SPEED_MPS = 1.5;
+
+    private const TRAIL_STEP_M = 8;
+
+    private const MAX_TRAIL_POINTS = 400;
+
+    /**
+     * Plan again after this many fixes off the route, at most this often.
+     */
+    private const REROUTE_AFTER_FIXES = 4;
+
+    private const REROUTE_EVERY_SECONDS = 30;
+
+    /**
+     * Set by the Navigate screen: open the HUD as soon as this one shows.
+     */
+    public const OPEN_HUD_KEY = 'open_hud';
 
     /**
      * Foreground watch that shows live speed while no trip is recording.
@@ -83,15 +114,36 @@ class Speedometer extends NativeComponent
     public ?string $oilChangeNotice = null;
 
     /**
-     * A newer release to offer; never shown while recording.
+     * Latest position, for the map.
      *
-     * @var array{version: string, installed: string, url: string, page: string, notes: string}|null
+     * @var array{latitude: float, longitude: float, heading: float}|null
      */
-    public ?array $update = null;
+    public ?array $location = null;
+
+    /**
+     * Recent positions as [latitude, longitude], the line behind the arrow.
+     *
+     * @var list<array{float, float}>
+     */
+    public array $trail = [];
+
+    /**
+     * Where we are along the route; null when not navigating or no fix yet.
+     *
+     * @var array{along_m: float, remaining_m: float, remaining_s: float, is_off_route: bool, has_arrived: bool, next: array<string, mixed>|null, next_in_m: float}|null
+     */
+    public ?array $guidance = null;
+
+    public int $fixesOffRoute = 0;
+
+    public bool $isRerouting = false;
+
+    public int $lastRerouteAt = 0;
 
     public function mount(): void
     {
         SpeedTracker::keepScreenOn();
+        $this->openRequestedHud();
         SpeedTracker::setSpeedUnit(Setting::current()->unit);
         $this->refreshNowPlaying();
         $this->refreshFuelForecast();
@@ -110,6 +162,7 @@ class Speedometer extends NativeComponent
             $this->tripId = $activeTrip->id;
             $this->watchTrip($activeTrip->watch_id);
             $this->syncFixes();
+            $this->loadTrail();
 
             return;
         }
@@ -123,6 +176,8 @@ class Speedometer extends NativeComponent
      */
     public function onResume(): void
     {
+        $this->openRequestedHud();
+        $this->guidance = Navigation::active() ? $this->guidance : null;
         $activeTrip = NativeTrips::sync();
 
         if ($this->tripId !== null && $activeTrip?->id !== $this->tripId) {
@@ -138,10 +193,44 @@ class Speedometer extends NativeComponent
             Geolocation::clearWatch(self::LIVE_WATCH_ID);
             $this->tripId = $activeTrip->id;
             $this->watchTrip($activeTrip->watch_id);
+            $this->loadTrail();
         }
 
         $this->syncFixes();
         $this->refreshFuelForecast();
+    }
+
+    /**
+     * onResume() only runs when navigating back to this screen, not when the
+     * app returns to the foreground, so also watch for trips started or
+     * stopped from the notification, widget or driving detection.
+     */
+    #[Poll(2000)]
+    public function syncNativeTrip(): void
+    {
+        $state = SpeedTracker::nativeTrips();
+        $activeId = $state['active']['id'] ?? null;
+        $watchId = $this->tripId ? Trip::whereKey($this->tripId)->value('watch_id') : null;
+
+        if ($state === null || ($state['finished'] === [] && ($activeId === null || $activeId === $watchId))) {
+            return;
+        }
+
+        $this->onResume();
+    }
+
+    /**
+     * Back leaves the full-screen display before it leaves the screen.
+     */
+    public function onBackPressed(): void
+    {
+        if ($this->isHudMode) {
+            $this->isHudMode = false;
+
+            return;
+        }
+
+        parent::onBackPressed();
     }
 
     public function navTitle(): string
@@ -156,7 +245,7 @@ class Speedometer extends NativeComponent
     }
 
     /**
-     * @return array{meters: float, max_mps: float, since: int, last: array{latitude: float, longitude: float}|null}
+     * @return array{meters: float, max_mps: float, since: int, last: array{latitude: float, longitude: float, at: int}|null}
      */
     #[Computed]
     public function tripMeter(): array
@@ -172,11 +261,17 @@ class Speedometer extends NativeComponent
 
     public function startTrip(): void
     {
+        // A second tap before the button changes must not start another trip.
+        if ($this->trip) {
+            return;
+        }
+
         Geolocation::clearWatch(self::LIVE_WATCH_ID);
 
         $trip = Trip::create(['started_at' => now(), 'watch_id' => (string) Str::uuid()]);
 
         $this->tripId = $trip->id;
+        $this->trail = [];
         $this->error = null;
         $this->watchTrip($trip->watch_id);
     }
@@ -267,13 +362,6 @@ class Speedometer extends NativeComponent
         $this->refreshFuelForecast();
     }
 
-    public function downloadUpdate(): void
-    {
-        if ($this->update) {
-            Browser::open($this->update['url']);
-        }
-    }
-
     public function dismissUpdate(): void
     {
         if ($this->update) {
@@ -293,12 +381,14 @@ class Speedometer extends NativeComponent
         }
 
         $this->update = UpdateCheck::available();
+        $this->downloadInBackground();
 
         if (UpdateCheck::isDue()) {
             CheckForUpdate::dispatch()
                 ->timeout(20)
                 ->finished(function (): void {
                     $this->update = UpdateCheck::available();
+                    $this->downloadInBackground();
                 });
         }
     }
@@ -311,6 +401,163 @@ class Speedometer extends NativeComponent
     public function toggleHud(): void
     {
         $this->isHudMode = ! $this->isHudMode;
+    }
+
+    /**
+     * Switch the HUD between the map and large numbers only.
+     */
+    public function toggleHudMap(): void
+    {
+        $setting = Setting::current();
+        $setting->update(['hud_map' => ! $setting->hud_map]);
+    }
+
+    private function openRequestedHud(): void
+    {
+        if (Cache::pull(self::OPEN_HUD_KEY)) {
+            $this->isHudMode = true;
+        }
+    }
+
+    public function openNavigate(): void
+    {
+        $this->navigate('/navigate');
+    }
+
+    /**
+     * @return array{destination: array{name: string, latitude: float, longitude: float}, route: array<string, mixed>}|null
+     */
+    #[Computed]
+    public function navigation(): ?array
+    {
+        return Navigation::active();
+    }
+
+    #[Computed]
+    public function trailLine(): string
+    {
+        return Polyline::encode($this->trail);
+    }
+
+    /**
+     * How far round the dial the speed and the lowest limit in force are.
+     *
+     * @return array{value: float, limit: float}
+     */
+    #[Computed]
+    public function dial(): array
+    {
+        $setting = $this->settings;
+        $max = self::DIAL_MAX[$setting->unit] ?? self::DIAL_MAX['kmh'];
+        $limits = array_filter([$setting->speed_limit_kmh, $setting->road_limit_alerts ? $this->roadLimitKmh : null]);
+
+        return [
+            'value' => min(1.0, $setting->speed($this->speedMps) / $max),
+            'limit' => $limits === [] ? 0.0 : min(1.0, $setting->fromKmh(min($limits)) / $max),
+        ];
+    }
+
+    public function stopNavigation(): void
+    {
+        Navigation::stop();
+        $this->guidance = null;
+        $this->fixesOffRoute = 0;
+    }
+
+    /**
+     * Draw the part of a trip driven before this screen opened.
+     */
+    private function loadTrail(): void
+    {
+        $points = $this->trip?->points()->toBase()->get(['latitude', 'longitude'])
+            ->map(fn (object $point): array => [(float) $point->latitude, (float) $point->longitude])
+            ->all() ?? [];
+
+        $this->trail = Polyline::simplify($points, intdiv(self::MAX_TRAIL_POINTS, 2))['points'];
+    }
+
+    private function follow(float $latitude, float $longitude, ?float $heading, ?float $accuracy): void
+    {
+        if ($accuracy !== null && $accuracy > Trip::MAX_ACCURACY_M) {
+            return;
+        }
+
+        $isTurning = $heading !== null && $this->speedMps >= self::MIN_HEADING_SPEED_MPS;
+        $this->location = [
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            'heading' => $isTurning ? $heading : ($this->location['heading'] ?? 0.0),
+        ];
+        Navigation::rememberLocation($latitude, $longitude);
+
+        $last = $this->trail === [] ? null : $this->trail[array_key_last($this->trail)];
+
+        if ($last === null || Trip::distanceBetween(...$last, ...[$latitude, $longitude]) >= self::TRAIL_STEP_M) {
+            $this->trail[] = [$latitude, $longitude];
+
+            if (count($this->trail) > self::MAX_TRAIL_POINTS) {
+                $this->trail = Polyline::simplify($this->trail, intdiv(self::MAX_TRAIL_POINTS, 2))['points'];
+            }
+        }
+
+        $this->guide($latitude, $longitude);
+    }
+
+    private function guide(float $latitude, float $longitude): void
+    {
+        $navigation = Navigation::active();
+
+        if (! $navigation) {
+            $this->guidance = null;
+
+            return;
+        }
+
+        $hadArrived = $this->guidance['has_arrived'] ?? false;
+        $this->guidance = Navigation::progress($navigation['route'], $latitude, $longitude, $this->guidance['along_m'] ?? null);
+
+        if ($hadArrived) {
+            $this->guidance['has_arrived'] = true;
+
+            return;
+        }
+
+        $this->fixesOffRoute = $this->guidance['is_off_route'] ? $this->fixesOffRoute + 1 : 0;
+
+        if ($this->fixesOffRoute >= self::REROUTE_AFTER_FIXES) {
+            $this->reroute($navigation['destination'], $latitude, $longitude);
+        }
+    }
+
+    /**
+     * @param  array{name: string, latitude: float, longitude: float}  $destination
+     */
+    private function reroute(array $destination, float $latitude, float $longitude): void
+    {
+        $now = now()->getTimestamp();
+
+        if ($this->isRerouting || $now - $this->lastRerouteAt < self::REROUTE_EVERY_SECONDS) {
+            return;
+        }
+
+        $this->isRerouting = true;
+        $this->lastRerouteAt = $now;
+
+        PlanRoute::dispatch($latitude, $longitude, $destination['latitude'], $destination['longitude'])
+            ->timeout(25)
+            ->finished(function (?array $route) use ($destination): void {
+                $this->isRerouting = false;
+
+                // Stopped or changed while planning.
+                if ($route && (Navigation::active()['destination'] ?? null) === $destination) {
+                    Navigation::start($destination, $route);
+                    $this->guidance = null;
+                    $this->fixesOffRoute = 0;
+                }
+            })
+            ->failed(function (): void {
+                $this->isRerouting = false;
+            });
     }
 
     /**
@@ -357,6 +604,7 @@ class Speedometer extends NativeComponent
 
         if (isset($event->latitude, $event->longitude)) {
             TripMeter::record($event->latitude, $event->longitude, $event->accuracy ?? null, $event->speed ?? null);
+            $this->follow($event->latitude, $event->longitude, $event->heading ?? null, $event->accuracy ?? null);
         }
 
         $this->lookUpRoadLimit($event->latitude ?? null, $event->longitude ?? null);

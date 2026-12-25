@@ -1,10 +1,14 @@
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
+@use('App\Support\LocalTime')
 @use('App\Icons\Ios')
 @use('App\Icons\Android')
 
-<column fill class="bg-theme-background">
+<column fill class="{{ $ui->screen() }}">
     <column class="gap-3 p-4">
         @if ($filePath === null)
-            <text class="text-sm text-theme-on-surface-variant">Open a Tripometer backup (.json) to choose which trips and fill-ups to bring in. Anything already on this phone is skipped.</text>
+            <text class="text-sm text-theme-on-surface-variant">Open a {{ config('app.name') }} backup (.json) to choose which trips and fill-ups to bring in. Anything already on this phone is skipped.</text>
         @else
             <text class="text-sm text-theme-on-surface-variant">{{ $fileName ?: 'Backup' }} · {{ count($fileTrips) }} {{ str('trip')->plural(count($fileTrips)) }}, {{ $carLogCount }} fuel and expense {{ str('entry')->plural($carLogCount) }}</text>
         @endif
@@ -48,7 +52,7 @@
             @foreach ($fileTrips as $trip)
                 <list-item
                     :key="$trip['index']"
-                    headline="{{ $trip['title'] ?: \Illuminate\Support\Carbon::parse($trip['started_at'])->format('D j M Y, H:i') }}"
+                    headline="{{ $trip['title'] ?: LocalTime::of(\Illuminate\Support\Carbon::parse($trip['started_at']))->format('D j M Y, H:i') }}"
                     supporting="{{ number_format($this->settings->distance($trip['distance_m']), 2) }} {{ $this->settings->distanceUnit() }} · {{ $trip['points'] }} points{{ $trip['exists'] ? ' · already on this phone' : '' }}"
                     :leadingCheckbox="$trip['exists'] || in_array($trip['index'], $selectedIndexes, true)"
                     on-leading-change="toggleTrip({{ $trip['index'] }})"

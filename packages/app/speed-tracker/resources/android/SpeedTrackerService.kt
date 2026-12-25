@@ -48,6 +48,10 @@ class SpeedTrackerService : Service(), LocationListener {
         private const val AUTO_CONFIRM_MS = 3 * 60 * 1000L
         private const val MAX_ACCURACY_M = 30f
 
+        /** Match Trip::MIN_MOVING_SPEED_MPS and Trip::MIN_MOVING_STEP_M. */
+        private const val MIN_MOVING_SPEED_MPS = 1f
+        private const val MIN_MOVING_STEP_M = 5f
+
         /** Display unit for the notification; set from PHP via SpeedTracker.SetUnit. */
         @Volatile
         var useMiles = false
@@ -73,10 +77,18 @@ class SpeedTrackerService : Service(), LocationListener {
         createChannel()
 
         // Must come first: started with startForegroundService, even to stop.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, buildNotification(0f), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        } else {
-            startForeground(NOTIFICATION_ID, buildNotification(0f))
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, buildNotification(0f), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } else {
+                startForeground(NOTIFICATION_ID, buildNotification(0f))
+            }
+        } catch (e: SecurityException) {
+            // Android 14+ refuses a location service without location access.
+            SpeedTrackerTrips.finishActive(this)
+            stopSelf()
+
+            return START_NOT_STICKY
         }
 
         when (intent?.action) {
@@ -137,10 +149,20 @@ class SpeedTrackerService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
-        lastLocation?.let { distanceMeters += it.distanceTo(location) }
-        lastLocation = location
-
         val speed: Float? = if (location.hasSpeed()) location.speed else null
+
+        // Same rules as Trip::recordFixes, so the notification agrees with the
+        // app and GPS drift while parked isn't counted.
+        if (location.accuracy <= MAX_ACCURACY_M) {
+            lastLocation?.let {
+                val step = it.distanceTo(location)
+                val isMoving = if (speed != null) speed >= MIN_MOVING_SPEED_MPS else step > maxOf(location.accuracy, MIN_MOVING_STEP_M)
+                if (isMoving) {
+                    distanceMeters += step
+                }
+            }
+            lastLocation = location
+        }
 
         if (discardIfNotDriving(speed, location.accuracy)) {
             return

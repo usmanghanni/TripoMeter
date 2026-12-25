@@ -50,10 +50,10 @@ it('uses the tank size when known and counts top-ups', function () {
     FuelFill::factory()->create(['filled_on' => '2026-10-13', 'odometer_km' => 1600, 'liters' => 5, 'is_full_tank' => false]);
     driveSinceLastFill(500);
 
-    // 35 L x 20 km/L = 700 km, +100 km top-up capped at a full tank, minus 500 driven.
+    // 35 L x 20 km/L = 700 km, minus 500 driven, then +100 km from the top-up.
     expect(FuelForecast::current())
         ->full_range_km->toEqualWithDelta(700.0, 0.01)
-        ->remaining_km->toEqualWithDelta(200.0, 0.01)
+        ->remaining_km->toEqualWithDelta(300.0, 0.01)
         ->is_low->toBeFalse();
 });
 
@@ -78,4 +78,31 @@ it('shows a refuel banner on the speed screen and the range on the fuel screen',
 
     Native::test(Speedometer::class)->assertSee('Time to refuel')->assertSee('About 20 km left');
     Native::test(FuelLog::class)->assertSee('~20 km')->assertSee('Refuel soon');
+});
+
+it('reminds again after a top-up runs low', function () {
+    driveSinceLastFill(360);
+    expect(FuelForecast::remindIfLow())->toBeTrue();
+
+    FuelFill::factory()->create(['filled_on' => '2026-10-13', 'odometer_km' => 1760, 'liters' => 5, 'is_full_tank' => false]);
+    expect(FuelForecast::remindIfLow())->toBeFalse();
+
+    Trip::factory()->create(['started_at' => '2026-10-14 09:00:00', 'distance_m' => 100_000]);
+    expect(FuelForecast::remindIfLow())->toBeTrue();
+});
+
+it('does not repeat a reminder after switching vehicles and back', function () {
+    driveSinceLastFill(360);
+    $car = Vehicle::current();
+    $bike = Vehicle::factory()->create();
+    FuelForecast::remindIfLow();
+
+    $bike->makeCurrent();
+    FuelFill::factory()->create(['filled_on' => '2026-09-20', 'odometer_km' => 100, 'liters' => 5]);
+    FuelFill::factory()->create(['filled_on' => '2026-10-10', 'odometer_km' => 200, 'liters' => 5]);
+    driveSinceLastFill(95);
+    expect(FuelForecast::remindIfLow())->toBeTrue();
+
+    $car->makeCurrent();
+    expect(FuelForecast::remindIfLow())->toBeFalse();
 });

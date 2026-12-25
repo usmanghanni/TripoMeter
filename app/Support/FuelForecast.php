@@ -8,6 +8,7 @@ use App\Models\Trip;
 use App\Models\Vehicle;
 use App\SpeedTracker\SpeedTracker;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -51,10 +52,9 @@ class FuelForecast
         }
 
         $since = self::fillMoment($lastFull);
-        $toppedUpKm = (float) FuelFill::forVehicle()->where('odometer_km', '>', $lastFull->odometer_km)->sum('liters') * $kmPerLiter;
-        $rangeKm = $tankLiters > 0 ? min($fullRangeKm, $fullRangeKm + $toppedUpKm) : $fullRangeKm + $toppedUpKm;
-        $drivenKm = (float) Trip::forVehicle()->where('started_at', '>=', $since)->sum('distance_m') / 1000;
-        $remainingKm = max(0.0, $rangeKm - $drivenKm);
+        $trips = Trip::forVehicle()->where('started_at', '>=', $since)->get(['started_at', 'distance_m']);
+        $drivenKm = (float) $trips->sum('distance_m') / 1000;
+        $remainingKm = self::remainingKm($lastFull, $trips, $fullRangeKm, $kmPerLiter, isCapped: $tankLiters > 0);
         $fractionLeft = $remainingKm / $fullRangeKm;
 
         return [
@@ -68,7 +68,7 @@ class FuelForecast
     }
 
     /**
-     * Notify once per full tank when the estimate runs low.
+     * Notify once per refuel when the estimate runs low.
      *
      * @return bool whether a reminder was sent
      */
@@ -81,18 +81,42 @@ class FuelForecast
         }
 
         $forecast = self::current($setting);
-        $lastFullId = FuelFill::forVehicle()->where('is_full_tank', true)->orderByDesc('odometer_km')->value('id');
+        $lastFillId = FuelFill::forVehicle()->orderByDesc('odometer_km')->value('id');
+        $cacheKey = self::REMINDED_FILL_CACHE_KEY.'.'.Vehicle::current()->id;
 
-        if (! $forecast || ! $forecast['is_low'] || Cache::get(self::REMINDED_FILL_CACHE_KEY) === $lastFullId) {
+        if (! $forecast || ! $forecast['is_low'] || Cache::get($cacheKey) === $lastFillId) {
             return false;
         }
 
-        Cache::forever(self::REMINDED_FILL_CACHE_KEY, $lastFullId);
+        Cache::forever($cacheKey, $lastFillId);
 
         $remaining = number_format($setting->distance($forecast['remaining_km'] * 1000)).' '.$setting->distanceUnit();
         SpeedTracker::notify('Time to refuel', "About {$remaining} left on this tank, based on your fuel history.");
 
         return true;
+    }
+
+    /**
+     * Follow the tank from the last full fill: driving uses range up and each
+     * partial fill adds some back, never beyond a full tank when its size is
+     * known.
+     *
+     * @param  Collection<int, Trip>  $trips
+     */
+    private static function remainingKm(FuelFill $lastFull, Collection $trips, float $fullRangeKm, float $kmPerLiter, bool $isCapped): float
+    {
+        $remainingKm = $fullRangeKm;
+        $partialFills = FuelFill::forVehicle()->where('odometer_km', '>', $lastFull->odometer_km)->orderBy('odometer_km')->get();
+
+        foreach ($partialFills as $fill) {
+            $filledAt = self::fillMoment($fill);
+            [$before, $trips] = $trips->partition(fn (Trip $trip): bool => $trip->started_at->lt($filledAt));
+
+            $remainingKm = max(0.0, $remainingKm - $before->sum('distance_m') / 1000) + $fill->liters * $kmPerLiter;
+            $remainingKm = $isCapped ? min($fullRangeKm, $remainingKm) : $remainingKm;
+        }
+
+        return max(0.0, $remainingKm - $trips->sum('distance_m') / 1000);
     }
 
     /**

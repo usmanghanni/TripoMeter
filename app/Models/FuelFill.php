@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToVehicle;
+use App\Support\LocalTime;
 use Database\Factories\FuelFillFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -57,7 +58,7 @@ class FuelFill extends Model
      */
     public static function monthlyPrices(): array
     {
-        $start = now()->startOfMonth()->subMonths(11);
+        $start = LocalTime::today()->startOfMonth()->subMonths(11);
 
         $fillsByMonth = static::forVehicle()->where('filled_on', '>=', $start->toDateString())
             ->where('total_cost', '>', 0)

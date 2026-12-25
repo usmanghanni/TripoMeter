@@ -19,6 +19,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.nativephp.mobile.bridge.BridgeFunction
+import com.nativephp.mobile.lifecycle.NativePHPLifecycle
 import com.nativephp.mobile.ui.nativerender.NativeElementBridge
 import org.json.JSONObject
 import java.io.File
@@ -30,11 +31,46 @@ import java.io.File
  */
 object SpeedTrackerFunctions {
 
+    /** The watch that couldn't start without location access: its id and how to start it. */
+    private var pendingWatch: Pair<String, () -> Unit>? = null
+    private var isAwaitingPermission = false
+
     /**
-     * True when fine location is granted; otherwise asks for it and reports
-     * `permission_required` to PHP so the screen can explain.
+     * Start [watch] once location is granted. The activity resumes both after
+     * the permission dialog and on return from system settings.
      */
-    private fun ensureLocationPermission(activity: FragmentActivity, id: String, event: String): Boolean {
+    @Synchronized
+    private fun startWhenPermitted(context: Context, id: String, watch: () -> Unit) {
+        pendingWatch = id to watch
+
+        if (isAwaitingPermission) {
+            return
+        }
+
+        isAwaitingPermission = true
+        NativePHPLifecycle.on(NativePHPLifecycle.Events.ON_RESUME) { _ ->
+            if (SpeedTrackerTrips.hasLocationPermission(context)) {
+                takePendingWatch()?.invoke()
+            }
+        }
+    }
+
+    @Synchronized
+    private fun takePendingWatch(): (() -> Unit)? = pendingWatch?.second.also { pendingWatch = null }
+
+    @Synchronized
+    private fun cancelPendingWatch(id: String?) {
+        if (id == null || pendingWatch?.first == id) {
+            pendingWatch = null
+        }
+    }
+
+    /**
+     * True when fine location is granted; otherwise asks for it, reports
+     * `permission_required` to PHP so the screen can explain, and runs
+     * [watch] once it is granted.
+     */
+    private fun ensureLocationPermission(activity: FragmentActivity, id: String, event: String, watch: () -> Unit): Boolean {
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_FINE_LOCATION)
             == PackageManager.PERMISSION_GRANTED
         ) {
@@ -48,6 +84,7 @@ object SpeedTrackerFunctions {
         if (Build.VERSION.SDK_INT >= 33) {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
+        startWhenPermitted(activity.applicationContext, id, watch)
         ActivityCompat.requestPermissions(activity, permissions.toTypedArray(), 4711)
 
         NativeElementBridge.sendNativeEvent(
@@ -64,16 +101,19 @@ object SpeedTrackerFunctions {
             val id = parameters["id"] as? String ?: ""
             val event = parameters["event"] as? String ?: SpeedTrackerService.DEFAULT_EVENT
 
-            if (!ensureLocationPermission(activity, id, event)) {
+            val context = activity.applicationContext
+            val interval = (parameters["interval"] as? Number)?.toLong() ?: 1000L
+            val watch: () -> Unit = {
+                SpeedTrackerForegroundWatch.start(context, id, event, interval)
+                // The widget's button depends on location access.
+                SpeedTrackerWidget.refresh(context)
+            }
+
+            if (!ensureLocationPermission(activity, id, event, watch)) {
                 return mapOf("started" to false)
             }
 
-            SpeedTrackerForegroundWatch.start(
-                activity.applicationContext,
-                id,
-                event,
-                (parameters["interval"] as? Number)?.toLong() ?: 1000L,
-            )
+            watch()
 
             return mapOf("started" to true)
         }
@@ -82,6 +122,7 @@ object SpeedTrackerFunctions {
     /** Stops the foreground watch only; a recording trip keeps running. */
     class ClearWatch(private val activity: FragmentActivity) : BridgeFunction {
         override fun execute(parameters: Map<String, Any>): Map<String, Any> {
+            cancelPendingWatch(parameters["id"] as? String)
             SpeedTrackerForegroundWatch.stop(parameters["id"] as? String)
 
             return mapOf("cleared" to true)
@@ -93,17 +134,20 @@ object SpeedTrackerFunctions {
             val id = parameters["id"] as? String ?: ""
             val event = parameters["event"] as? String ?: SpeedTrackerService.DEFAULT_EVENT
 
-            if (!ensureLocationPermission(activity, id, event)) {
-                return mapOf("started" to false)
-            }
-
-            val intent = Intent(activity, SpeedTrackerService::class.java)
+            val context = activity.applicationContext
+            val intent = Intent(context, SpeedTrackerService::class.java)
                 .putExtra("id", id)
                 .putExtra("event", event)
                 .putExtra("interval", (parameters["interval"] as? Number)?.toLong() ?: 1000L)
                 .putExtra("minDistance", (parameters["minDistance"] as? Number)?.toFloat() ?: 0f)
 
-            ContextCompat.startForegroundService(activity, intent)
+            val watch: () -> Unit = { ContextCompat.startForegroundService(context, intent) }
+
+            if (!ensureLocationPermission(activity, id, event, watch)) {
+                return mapOf("started" to false)
+            }
+
+            watch()
 
             return mapOf("started" to true)
         }
@@ -111,6 +155,7 @@ object SpeedTrackerFunctions {
 
     class StopBackgroundWatch(private val activity: FragmentActivity) : BridgeFunction {
         override fun execute(parameters: Map<String, Any>): Map<String, Any> {
+            cancelPendingWatch(null)
             activity.stopService(Intent(activity, SpeedTrackerService::class.java))
             SpeedTrackerTrips.clearActive(activity)
             SpeedTrackerBuffer.init(activity)
@@ -176,6 +221,12 @@ object SpeedTrackerFunctions {
                 "debug" to ((activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0),
             )
         }
+    }
+
+    /** The phone's timezone, so PHP can show local times. */
+    class TimeZone(private val activity: FragmentActivity) : BridgeFunction {
+        override fun execute(parameters: Map<String, Any>): Map<String, Any> =
+            mapOf("id" to java.util.TimeZone.getDefault().id)
     }
 
     class SetUnit(private val activity: FragmentActivity) : BridgeFunction {

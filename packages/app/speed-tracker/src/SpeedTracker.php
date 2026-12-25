@@ -123,7 +123,8 @@ class SpeedTracker
      * Ask the user where to save a copy of a file (Android "Save as" / iOS
      * Files). The result arrives as an Events\FileSaved event.
      *
-     * Returns false when this build has no file support (older build or Jump).
+     * Returns false when no dialog opened: this build has no file support
+     * (older build or Jump), or the file couldn't be read.
      */
     public static function saveFile(string $path, string $fileName): bool
     {
@@ -131,9 +132,10 @@ class SpeedTracker
             return false;
         }
 
-        nativephp_call('SpeedTracker.SaveFile', json_encode(['path' => $path, 'name' => $fileName, 'mime' => 'application/json']));
+        $result = self::decode(nativephp_call('SpeedTracker.SaveFile', json_encode(['path' => $path, 'name' => $fileName, 'mime' => 'application/json'])));
 
-        return true;
+        // No dialog opened means no FileSaved event will follow.
+        return ($result['started'] ?? true) !== false;
     }
 
     /**
@@ -200,6 +202,64 @@ class SpeedTracker
             'code' => (int) ($result['code'] ?? 0),
             'debug' => (bool) ($result['debug'] ?? false),
         ];
+    }
+
+    /**
+     * The phone's timezone identifier ("Asia/Karachi"); null where the build
+     * can't tell.
+     */
+    public static function timeZone(): ?string
+    {
+        if (! self::can('SpeedTracker.TimeZone')) {
+            return null;
+        }
+
+        $id = self::decode(nativephp_call('SpeedTracker.TimeZone', '{}'))['id'] ?? null;
+
+        return is_string($id) && $id !== '' ? $id : null;
+    }
+
+    /**
+     * Download a new version in the background (Android). Progress and the
+     * result arrive as Events\UpdateProgress; a version already downloaded is
+     * reported as ready at once.
+     *
+     * @param  string|null  $sha256  checked against the finished download
+     * @param  bool  $wifiOnly  do nothing on a metered connection
+     * @return 'ready'|'downloading'|'metered'|'unavailable'
+     */
+    public static function downloadUpdate(string $url, string $version, ?string $sha256 = null, bool $wifiOnly = false): string
+    {
+        if (! self::can('SpeedTracker.DownloadUpdate') || ! str_ends_with((string) parse_url($url, PHP_URL_PATH), '.apk')) {
+            return 'unavailable';
+        }
+
+        $result = self::decode(nativephp_call('SpeedTracker.DownloadUpdate', json_encode([
+            'url' => $url,
+            'version' => $version,
+            'sha256' => $sha256 ?? '',
+            'wifi_only' => $wifiOnly,
+        ])));
+
+        return in_array($result['status'] ?? null, ['ready', 'downloading', 'metered'], true) ? $result['status'] : 'unavailable';
+    }
+
+    /**
+     * Install a downloaded version. Android asks the user to confirm, except
+     * that an app which installed its own last update may go straight through;
+     * either way the app closes when it is replaced.
+     *
+     * @return 'installing'|'permission_required'|'missing'|'unavailable'
+     */
+    public static function installUpdate(string $version): string
+    {
+        if (! self::can('SpeedTracker.InstallUpdate')) {
+            return 'unavailable';
+        }
+
+        $result = self::decode(nativephp_call('SpeedTracker.InstallUpdate', json_encode(['version' => $version])));
+
+        return in_array($result['status'] ?? null, ['installing', 'permission_required', 'missing'], true) ? $result['status'] : 'unavailable';
     }
 
     public static function acknowledgeNativeTrip(string $id): void

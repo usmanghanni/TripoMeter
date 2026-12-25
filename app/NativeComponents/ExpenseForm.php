@@ -4,6 +4,7 @@ namespace App\NativeComponents;
 
 use App\Models\Expense;
 use App\Models\Vehicle;
+use App\Support\LocalTime;
 use App\Support\Odometer;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -43,7 +44,7 @@ class ExpenseForm extends NativeComponent
 
     public function mount(): void
     {
-        $this->spentOn = today()->toDateString();
+        $this->spentOn = LocalTime::today()->toDateString();
 
         if (array_key_exists((string) $this->param('category'), Expense::CATEGORIES)) {
             $this->category = $this->param('category');
@@ -84,13 +85,14 @@ class ExpenseForm extends NativeComponent
             'odometer_km' => $this->odometer === '' ? null : $this->odometer,
             'next_due_km' => $this->category !== 'oil_change' || trim($this->nextDueKm) === '' ? null : trim($this->nextDueKm),
         ], [
-            'spent_on' => ['required', 'date', 'before_or_equal:today'],
+            'spent_on' => ['required', 'date', 'before_or_equal:'.LocalTime::today()->toDateString()],
             'category' => ['required', Rule::in(array_keys(Expense::CATEGORIES))],
             'amount' => ['numeric', 'min:0'],
             'odometer_km' => [Rule::requiredIf($this->category === 'oil_change'), 'nullable', 'numeric', 'gt:0'],
             'next_due_km' => ['nullable', 'numeric', 'gt:odometer_km'],
         ], [
             'odometer_km.required' => 'Enter the odometer so the next oil change can be worked out.',
+            'spent_on.before_or_equal' => 'The date can\'t be in the future.',
             'next_due_km.gt' => 'The next change must be at a higher reading than this one.',
         ], [
             'odometer_km' => 'odometer',

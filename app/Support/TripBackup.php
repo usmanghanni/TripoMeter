@@ -123,7 +123,7 @@ class TripBackup
 
     public static function fileName(): string
     {
-        return 'tripometer-'.now()->format('Y-m-d-His').'.json';
+        return 'tripometer-'.LocalTime::of(now())->format('Y-m-d-His').'.json';
     }
 
     /**
@@ -139,7 +139,7 @@ class TripBackup
         $backup = $contents === false ? null : json_decode($contents, true);
 
         if (! is_array($backup) || ($backup['format'] ?? null) !== self::FORMAT) {
-            throw new InvalidArgumentException('This file is not a Tripometer backup.');
+            throw new InvalidArgumentException('This file is not a '.config('app.name').' backup.');
         }
 
         $validator = Validator::make($backup, [
@@ -159,7 +159,7 @@ class TripBackup
             'expenses.*.category' => ['required', 'string'],
             'expenses.*.amount' => ['nullable', 'numeric'],
         ], [
-            'version.max' => 'This backup was made by a newer version of Tripometer. Update the app first.',
+            'version.max' => 'This backup was made by a newer version of the app. Update it first.',
         ]);
 
         if ($validator->fails()) {
@@ -242,13 +242,13 @@ class TripBackup
             }
 
             if ($includeFuel) {
-                foreach ($backup['fuel_fills'] as $fill) {
-                    if (self::fuelFillExists($fill)) {
-                        $result['skipped']++;
+                // Decided before anything is added, so identical entries within
+                // the backup (two equal tolls in a day) are all kept.
+                $newFills = array_filter($backup['fuel_fills'], fn (array $fill): bool => ! self::fuelFillExists($fill));
+                $newExpenses = array_filter($backup['expenses'], fn (array $expense): bool => ! self::expenseExists($expense));
+                $result['skipped'] += count($backup['fuel_fills']) - count($newFills) + count($backup['expenses']) - count($newExpenses);
 
-                        continue;
-                    }
-
+                foreach ($newFills as $fill) {
                     FuelFill::create([
                         'vehicle_id' => $vehicleFor($fill),
                         'filled_on' => Carbon::parse($fill['filled_on'])->toDateString(),
@@ -260,13 +260,7 @@ class TripBackup
                     $result['fuel_fills']++;
                 }
 
-                foreach ($backup['expenses'] as $expense) {
-                    if (self::expenseExists($expense)) {
-                        $result['skipped']++;
-
-                        continue;
-                    }
-
+                foreach ($newExpenses as $expense) {
                     Expense::create([
                         'vehicle_id' => $vehicleFor($expense),
                         'spent_on' => Carbon::parse($expense['spent_on'])->toDateString(),

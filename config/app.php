@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'Tripometer'),
 
     /*
     |--------------------------------------------------------------------------
@@ -66,6 +66,9 @@ return [
     */
 
     'timezone' => 'UTC',
+
+    // Shown to the user; replaced by the phone's timezone at start (App\Support\LocalTime).
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'UTC'),
 
     /*
     |--------------------------------------------------------------------------

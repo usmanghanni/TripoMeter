@@ -57,7 +57,7 @@ class ImportData extends NativeComponent
         $this->error = null;
 
         if (! SpeedTracker::pickFile()) {
-            Dialog::alert('Update Tripometer', 'This build of the app cannot open files yet. Install the latest release and try again.');
+            Dialog::alert('Update '.config('app.name'), 'This build of the app cannot open files yet. Install the latest release and try again.');
         }
     }
 

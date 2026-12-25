@@ -100,7 +100,7 @@ object SpeedTrackerFileFunctions {
 
             val notification = NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(parameters["title"] as? String ?: "Tripometer")
+                .setContentTitle(parameters["title"] as? String ?: context.applicationInfo.loadLabel(context.packageManager))
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(openApp)

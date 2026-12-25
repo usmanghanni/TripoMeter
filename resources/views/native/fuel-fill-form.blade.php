@@ -1,6 +1,13 @@
-<scroll-view fill class="bg-theme-background">
-    <column class="gap-4 p-6">
-        <date-picker mode="date" label="Date" native:model="filledOn" :max="today()->toDateString()" />
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
+@use('App\Support\LocalTime')
+<scroll-view fill class="{{ $ui->screen() }}">
+    <column class="w-full gap-4 px-5 py-4">
+        <date-picker mode="date" label="Date" native:model="filledOn" :max="LocalTime::today()->toDateString()" />
+        @isset($fieldErrors['filled_on'])
+            <text class="text-xs text-theme-destructive">{{ $fieldErrors['filled_on'] }}</text>
+        @endisset
 
         <column class="gap-1">
             <outlined-text-input label="Odometer (km)" keyboard="decimal" native:model="odometer"
@@ -30,10 +37,6 @@
 
         <toggle label="Filled to full tank" native:model="isFullTank" />
         <text class="text-xs text-theme-on-surface-variant">Fuel average is calculated between full-tank fill-ups. Partial fills are counted toward the next full one.</text>
-
-        @isset($fieldErrors['filled_on'])
-            <text class="text-xs text-theme-destructive">{{ $fieldErrors['filled_on'] }}</text>
-        @endisset
 
         <button variant="primary" @press="save" class="w-full">Save</button>
 

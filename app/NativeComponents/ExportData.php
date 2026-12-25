@@ -92,7 +92,7 @@ class ExportData extends NativeComponent
         $path = TripBackup::write(TripBackup::build($this->selectedTripIds, $includeFuel));
 
         if (! SpeedTracker::saveFile($path, basename($path))) {
-            Dialog::alert('Update Tripometer', 'This build of the app cannot save files yet. Install the latest release and try again.');
+            Dialog::alert('Update '.config('app.name'), 'This build of the app cannot save files yet. Install the latest release and try again.');
 
             return;
         }

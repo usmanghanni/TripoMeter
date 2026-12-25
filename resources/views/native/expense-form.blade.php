@@ -1,5 +1,9 @@
-<scroll-view fill class="bg-theme-background">
-    <column class="gap-4 p-6">
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
+@use('App\Support\LocalTime')
+<scroll-view fill class="{{ $ui->screen() }}">
+    <column class="w-full gap-4 px-5 py-4">
         <column class="gap-2">
             <text class="text-sm font-bold text-theme-on-surface">Type</text>
             @foreach (array_chunk($categories, 3, true) as $row)
@@ -16,7 +20,7 @@
             @endforeach
         </column>
 
-        <date-picker mode="date" label="Date" native:model="spentOn" :max="today()->toDateString()" />
+        <date-picker mode="date" label="Date" native:model="spentOn" :max="LocalTime::today()->toDateString()" />
         @isset($fieldErrors['spent_on'])
             <text class="text-xs text-theme-destructive">{{ $fieldErrors['spent_on'] }}</text>
         @endisset
@@ -45,7 +49,7 @@
                 @isset($fieldErrors['next_due_km'])
                     <text class="text-xs text-theme-destructive">{{ $fieldErrors['next_due_km'] }}</text>
                 @endisset
-                <text class="text-xs text-theme-on-surface-variant">The reading on the service sticker. Leave empty to use the interval from Settings.</text>
+                <text class="text-xs text-theme-on-surface-variant">The reading on the service sticker. Leave empty to use the vehicle's own interval.</text>
             </column>
         @endif
 

@@ -3,6 +3,7 @@
 namespace App\NativeComponents;
 
 use App\Models\FuelFill;
+use App\Support\LocalTime;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Native\Mobile\Edge\NativeComponent;
@@ -32,7 +33,7 @@ class FuelFillForm extends NativeComponent
 
     public function mount(): void
     {
-        $this->filledOn = today()->toDateString();
+        $this->filledOn = LocalTime::today()->toDateString();
 
         $fill = $this->param('id') ? FuelFill::find($this->param('id')) : null;
 
@@ -59,11 +60,13 @@ class FuelFillForm extends NativeComponent
             'liters' => $this->liters,
             'total_cost' => $this->totalCost === '' ? '0' : $this->totalCost,
         ], [
-            'filled_on' => ['required', 'date', 'before_or_equal:today'],
+            'filled_on' => ['required', 'date', 'before_or_equal:'.LocalTime::today()->toDateString()],
             'odometer_km' => ['required', 'numeric', 'gt:0'],
             'liters' => ['required', 'numeric', 'gt:0', 'max:500'],
             'total_cost' => ['numeric', 'min:0'],
-        ], [], [
+        ], [
+            'filled_on.before_or_equal' => 'The date can\'t be in the future.',
+        ], [
             'odometer_km' => 'odometer',
             'total_cost' => 'total cost',
         ]);

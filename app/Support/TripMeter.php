@@ -17,7 +17,13 @@ class TripMeter
     private const CACHE_KEY = 'trip_meter';
 
     /**
-     * @return array{meters: float, max_mps: float, since: int, last: array{latitude: float, longitude: float}|null}
+     * Fixes further apart than this (seconds) aren't joined up: the screen was
+     * closed in between, and that distance wasn't measured.
+     */
+    private const MAX_GAP_SECONDS = 60;
+
+    /**
+     * @return array{meters: float, max_mps: float, since: int, last: array{latitude: float, longitude: float, at: int}|null}
      */
     public static function state(): array
     {
@@ -27,7 +33,7 @@ class TripMeter
     /**
      * Add one fix to the meter and return the new state.
      *
-     * @return array{meters: float, max_mps: float, since: int, last: array{latitude: float, longitude: float}|null}
+     * @return array{meters: float, max_mps: float, since: int, last: array{latitude: float, longitude: float, at: int}|null}
      */
     public static function record(float $latitude, float $longitude, ?float $accuracy = null, ?float $speed = null): array
     {
@@ -37,8 +43,11 @@ class TripMeter
             return $state;
         }
 
-        if ($state['last'] !== null) {
+        $now = now()->getTimestamp();
+
+        if ($state['last'] !== null && $now - ($state['last']['at'] ?? 0) <= self::MAX_GAP_SECONDS) {
             $step = Trip::distanceBetween($state['last']['latitude'], $state['last']['longitude'], $latitude, $longitude);
+
             if (Trip::isMoving($speed, $step, $accuracy)) {
                 $state['meters'] += $step;
             }
@@ -46,7 +55,7 @@ class TripMeter
 
         $state['max_mps'] = max($state['max_mps'], Trip::displaySpeed($speed, $accuracy));
 
-        $state['last'] = ['latitude' => $latitude, 'longitude' => $longitude];
+        $state['last'] = ['latitude' => $latitude, 'longitude' => $longitude, 'at' => $now];
 
         Cache::forever(self::CACHE_KEY, $state);
 

@@ -75,7 +75,7 @@ return [
             // Leave empty or partial to auto-derive from `light` (luminance inversion).
             // Specify any token here to override the derived value.
             'primary' => '#14B8A6',
-            'on-primary' => '#FFFFFF',
+            'on-primary' => '#0F172A',
 
             'secondary' => '#94A3B8',
             'on-secondary' => '#0F172A',

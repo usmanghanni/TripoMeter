@@ -32,13 +32,13 @@ class UpdateCheck
      * Fetch the latest release from GitHub and cache it. Null when offline,
      * rate limited, or the repository isn't public.
      *
-     * @return array{version: string, page: string, notes: string, assets: list<array{name: string, url: string}>}|null
+     * @return array{version: string, page: string, notes: string, assets: list<array{name: string, url: string, sha256: string|null}>}|null
      */
     public static function fetchLatest(): ?array
     {
         try {
             $response = Http::timeout(10)
-                ->withUserAgent('Tripometer')
+                ->withUserAgent(config('app.name'))
                 ->acceptJson()
                 ->get(self::ENDPOINT);
         } catch (Throwable) {
@@ -66,7 +66,7 @@ class UpdateCheck
      * installed build and not dismissed. No network.
      *
      * @param  bool  $includeDismissed  for "Check now", which should always answer
-     * @return array{version: string, installed: string, url: string, page: string, notes: string}|null
+     * @return array{version: string, installed: string, url: string, sha256: string|null, page: string, notes: string}|null
      */
     public static function available(bool $includeDismissed = false): ?array
     {
@@ -88,10 +88,13 @@ class UpdateCheck
             return null;
         }
 
+        $apk = self::apk($release, $installed['debug']);
+
         return [
             'version' => $release['version'],
             'installed' => $installedVersion,
-            'url' => self::apkUrl($release, $installed['debug']) ?? $release['page'],
+            'url' => $apk['url'] ?? $release['page'],
+            'sha256' => $apk['sha256'] ?? null,
             'page' => $release['page'],
             'notes' => $release['notes'],
         ];
@@ -117,7 +120,7 @@ class UpdateCheck
 
     /**
      * @param  array<string, mixed>|null  $json  GitHub's release payload
-     * @return array{version: string, page: string, notes: string, assets: list<array{name: string, url: string}>}|null
+     * @return array{version: string, page: string, notes: string, assets: list<array{name: string, url: string, sha256: string|null}>}|null
      */
     public static function parseRelease(?array $json): ?array
     {
@@ -131,7 +134,11 @@ class UpdateCheck
             'notes' => mb_strimwidth(trim((string) ($json['body'] ?? '')), 0, 600, '…'),
             'assets' => collect($json['assets'] ?? [])
                 ->filter(fn (mixed $asset): bool => is_array($asset) && str_ends_with((string) ($asset['name'] ?? ''), '.apk'))
-                ->map(fn (array $asset): array => ['name' => $asset['name'], 'url' => (string) $asset['browser_download_url']])
+                ->map(fn (array $asset): array => [
+                    'name' => $asset['name'],
+                    'url' => (string) ($asset['browser_download_url'] ?? ''),
+                    'sha256' => preg_match('/^sha256:([0-9a-f]{64})$/i', (string) ($asset['digest'] ?? ''), $matches) ? strtolower($matches[1]) : null,
+                ])
                 ->values()
                 ->all(),
         ];
@@ -140,11 +147,12 @@ class UpdateCheck
     /**
      * The release APK for a release build, the debug one for a debug build.
      *
-     * @param  array{assets: list<array{name: string, url: string}>}  $release
+     * @param  array{assets: list<array{name: string, url: string, sha256: string|null}>}  $release
+     * @return array{name: string, url: string, sha256: string|null}|null
      */
-    private static function apkUrl(array $release, bool $debug): ?string
+    private static function apk(array $release, bool $debug): ?array
     {
         return collect($release['assets'])
-            ->first(fn (array $asset): bool => str_ends_with($asset['name'], '-debug.apk') === $debug)['url'] ?? null;
+            ->first(fn (array $asset): bool => str_ends_with($asset['name'], '-debug.apk') === $debug);
     }
 }

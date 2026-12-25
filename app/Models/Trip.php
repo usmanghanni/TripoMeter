@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToVehicle;
-use Carbon\CarbonInterval;
+use App\Support\LocalTime;
 use Database\Factories\TripFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -134,12 +134,13 @@ class Trip extends Model
     {
         $isMonthly = $period === 'monthly';
         $periodCount = $isMonthly ? 12 : 14;
-        $start = $isMonthly ? now()->startOfMonth()->subMonths($periodCount - 1) : today()->subDays($periodCount - 1);
+        $today = LocalTime::today();
+        $start = $isMonthly ? $today->startOfMonth()->subMonths($periodCount - 1) : $today->subDays($periodCount - 1);
         $keyFormat = $isMonthly ? 'Y-m' : 'Y-m-d';
 
-        $metersByKey = static::forVehicle()->where('started_at', '>=', $start)
+        $metersByKey = static::forVehicle()->where('started_at', '>=', LocalTime::startOfDay($start))
             ->get(['started_at', 'distance_m'])
-            ->groupBy(fn (Trip $trip): string => $trip->started_at->format($keyFormat))
+            ->groupBy(fn (Trip $trip): string => LocalTime::of($trip->started_at)->format($keyFormat))
             ->map(fn ($trips): float => (float) $trips->sum('distance_m'));
 
         return collect(range(0, $periodCount - 1))
@@ -202,8 +203,16 @@ class Trip extends Model
         return Attribute::get(fn (): float => $this->duration_seconds > 0 ? $this->distance_m / $this->duration_seconds : 0.0);
     }
 
+    /**
+     * "HH:MM:SS"; hours keep counting past 24.
+     */
     protected function durationLabel(): Attribute
     {
-        return Attribute::get(fn (): string => CarbonInterval::seconds($this->duration_seconds)->cascade()->format('%H:%I:%S'));
+        return Attribute::get(fn (): string => sprintf(
+            '%02d:%02d:%02d',
+            intdiv($this->duration_seconds, 3600),
+            intdiv($this->duration_seconds % 3600, 60),
+            $this->duration_seconds % 60,
+        ));
     }
 }

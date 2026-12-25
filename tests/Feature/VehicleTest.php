@@ -8,6 +8,7 @@ use App\Models\Vehicle;
 use App\NativeComponents\FuelLog;
 use App\NativeComponents\Speedometer;
 use App\NativeComponents\TripList;
+use App\NativeComponents\VehicleForm;
 use App\Support\OilChange;
 use App\Support\TripBackup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -105,7 +106,7 @@ it('lists vehicles and switches to one from its screen', function () {
 });
 
 it('deletes a vehicle with its records after confirming, but never the last one', function () {
-    Trip::factory()->create(['vehicle_id' => $this->bike->id]);
+    Trip::factory()->create(['vehicle_id' => $this->bike->id, 'ended_at' => now()]);
     FuelFill::factory()->create(['vehicle_id' => $this->bike->id]);
 
     Native::visit("/vehicles/{$this->bike->id}")
@@ -140,4 +141,13 @@ it('backs up and restores records with their vehicles', function () {
         ->and($restored->tank_capacity_l)->toBe(9.0)
         ->and(Trip::sole()->vehicle_id)->toBe($restored->id)
         ->and(FuelFill::sole()->vehicle_id)->toBe($restored->id);
+});
+
+it('refuses to delete a vehicle while its trip is recording', function () {
+    Trip::factory()->create(['vehicle_id' => $this->bike->id]);
+
+    Native::test(VehicleForm::class, ['id' => $this->bike->id])->call('confirmDelete');
+
+    $this->bridge->assertCalled('Dialog.Alert', fn (array $params) => $params['title'] === 'Trip in progress');
+    expect($this->bike->fresh())->not->toBeNull();
 });

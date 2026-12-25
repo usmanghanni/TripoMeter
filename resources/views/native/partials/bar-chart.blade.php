@@ -4,7 +4,7 @@
     @param int $chartHeight
     @param string $a11yLabel
 --}}
-<column class="w-full rounded-2xl bg-theme-surface p-4 gap-2" a11y-label="{{ $a11yLabel }}">
+<column class="{{ $ui->card() }} gap-2" a11y-label="{{ $a11yLabel }}">
     <row class="w-full h-[{{ $chartHeight }}] items-end gap-1">
         @foreach ($bars as $bar)
             <column

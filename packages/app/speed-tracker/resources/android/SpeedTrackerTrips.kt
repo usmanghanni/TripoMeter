@@ -419,22 +419,21 @@ class SpeedTrackerWidget : AppWidgetProvider() {
             }
 
             val action = if (active != null) SpeedTrackerService.ACTION_STOP else SpeedTrackerService.ACTION_START
-            views.setOnClickPendingIntent(
-                button,
-                PendingIntent.getForegroundService(
-                    context,
-                    if (active != null) 2 else 1,
-                    SpeedTrackerTrips.serviceIntent(context, action, "widget"),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
+            val openApp = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            }
+            val startOrStop = PendingIntent.getForegroundService(
+                context,
+                if (active != null) 2 else 1,
+                SpeedTrackerTrips.serviceIntent(context, action, "widget"),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 
-            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-                views.setOnClickPendingIntent(
-                    root,
-                    PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
-                )
-            }
+            // Without location access a trip can't start (Android 14+ crashes
+            // the service), so Start opens the app, which asks for it.
+            val canStart = active != null || SpeedTrackerTrips.hasLocationPermission(context)
+            views.setOnClickPendingIntent(button, if (canStart) startOrStop else openApp ?: startOrStop)
+            openApp?.let { views.setOnClickPendingIntent(root, it) }
 
             manager.updateAppWidget(ids, views)
         }

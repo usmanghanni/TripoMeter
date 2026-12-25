@@ -1,27 +1,46 @@
-<column fill class="bg-theme-background">
-    @if ($this->vehicles->count() > 1)
-        <column class="p-4">
-            @include('native.partials.vehicle-switcher', ['vehicles' => $this->vehicles, 'currentVehicle' => $this->currentVehicle])
-        </column>
-    @endif
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
+@use('App\Support\LocalTime')
+@use('App\Support\TripTimeline')
 
-    @if ($this->trips->isEmpty())
-        <column fill class="items-center justify-center p-6">
-            <text class="text-center text-theme-on-surface-variant">No trips yet. Start one from the Speed tab.</text>
+<column fill class="{{ $ui->screen() }}">
+    <list class="w-full" transparent>
+        <column class="w-full gap-3 px-5 pb-2 pt-3">
+            @include('native.partials.vehicle-switcher', ['vehicles' => $this->vehicles, 'currentVehicle' => $this->currentVehicle])
+
+            @if ($this->trips->isNotEmpty())
+                <column class="{{ $ui->hero() }} gap-1">
+                    <text class="text-sm text-theme-on-surface-variant">This week</text>
+                    <text font="{{ $ui->numerals() }}" class="{{ $ui->numeralWeight() }} text-4xl text-theme-on-surface">{{ number_format($this->settings->distance($this->week['meters']), 1) }} {{ $this->settings->distanceUnit() }}</text>
+                    <text class="text-sm text-theme-on-surface-variant">{{ $this->week['count'] }} {{ str('trip')->plural($this->week['count']) }}{{ $this->week['seconds'] > 0 ? ', '.TripTimeline::shortDuration($this->week['seconds']).' on the road' : '' }}</text>
+                </column>
+            @endif
         </column>
-    @else
-        <list class="w-full">
-            @foreach ($this->trips as $trip)
+
+        @if ($this->trips->isEmpty())
+            <column class="w-full items-center gap-2 px-8 py-16">
+                <text class="text-center text-xl font-bold text-theme-on-surface">No trips yet</text>
+                <text class="text-center text-theme-on-surface-variant">Tap Start trip on the Speed tab before your next drive, and it will show up here with its map.</text>
+            </column>
+        @endif
+
+        @foreach ($this->tripsByDay as $date => $trips)
+            <row class="w-full items-end justify-between px-5 pb-1 pt-4">
+                <text class="text-base font-bold text-theme-on-surface">{{ $this->dayLabel($date) }}</text>
+                <text class="text-sm text-theme-on-surface-variant">{{ number_format($this->settings->distance($trips->sum('distance_m')), 1) }} {{ $this->settings->distanceUnit() }}</text>
+            </row>
+            @foreach ($trips as $trip)
                 <list-item
                     :key="$trip->id"
-                    headline="{{ $trip->title ?: $trip->started_at->format('D j M, H:i') }}"
-                    supporting="{{ number_format($this->settings->distance($trip->distance_m), 2) }} {{ $this->settings->distanceUnit() }} · {{ $trip->duration_label }} · avg {{ number_format($this->settings->speed($trip->average_speed_mps), 0) }} {{ $this->settings->speedUnit() }}"
-                    trailingText="max {{ number_format($this->settings->speed($trip->max_speed_mps), 0) }}"
+                    headline="{{ $trip->title ?: LocalTime::of($trip->started_at)->format('H:i').' – '.LocalTime::of($trip->ended_at)->format('H:i') }}"
+                    supporting="{{ $trip->title ? LocalTime::of($trip->started_at)->format('H:i').' · ' : '' }}{{ $trip->duration_label }} · avg {{ number_format($this->settings->speed($trip->average_speed_mps), 0) }}, max {{ number_format($this->settings->speed($trip->max_speed_mps), 0) }} {{ $this->settings->speedUnit() }}"
+                    trailingText="{{ number_format($this->settings->distance($trip->distance_m), 2) }} {{ $this->settings->distanceUnit() }}"
                     on-swipe-delete="deleteTrip({{ $trip->id }})"
                     @press="openTrip({{ $trip->id }})"
                     a11y-hint="Opens trip details. Swipe left to delete"
                 />
             @endforeach
-        </list>
-    @endif
+        @endforeach
+    </list>
 </column>

@@ -19,8 +19,10 @@ class OpenSourceLicenses
         ['name' => 'Android Jetpack (AndroidX)', 'license' => 'Apache-2.0'],
         ['name' => 'Kotlin standard library', 'license' => 'Apache-2.0'],
         ['name' => 'Google Play services Location', 'license' => 'Android Software Development Kit License'],
+        ['name' => 'MapLibre Native (Android maps)', 'license' => 'BSD-2-Clause'],
+        ['name' => 'Map style and tiles: OpenFreeMap, OpenMapTiles', 'license' => 'CC-BY-4.0'],
         ['name' => 'PHP runtime', 'license' => 'PHP-3.01'],
-        ['name' => 'Road speed limits: OpenStreetMap contributors', 'license' => 'ODbL-1.0'],
+        ['name' => 'Map data, places, routes and road limits: OpenStreetMap contributors', 'license' => 'ODbL-1.0'],
     ];
 
     /**

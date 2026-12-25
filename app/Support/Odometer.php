@@ -47,8 +47,8 @@ class Odometer
      */
     public static function readingMoment(CarbonInterface $date, ?CarbonInterface $loggedAt): CarbonInterface
     {
-        return $loggedAt && $loggedAt->isSameDay($date)
+        return $loggedAt && LocalTime::of($loggedAt)->toDateString() === $date->toDateString()
             ? $loggedAt
-            : $date->copy()->startOfDay();
+            : LocalTime::startOfDay($date);
     }
 }

@@ -129,7 +129,7 @@ enum SpeedTrackerFileFunctions {
     class Notify: BridgeFunction {
         func execute(parameters: [String: Any]) throws -> [String: Any] {
             let content = UNMutableNotificationContent()
-            content.title = parameters["title"] as? String ?? "Tripometer"
+            content.title = parameters["title"] as? String ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Reminder")
             content.body = parameters["body"] as? String ?? ""
             content.sound = .default
 

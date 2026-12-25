@@ -16,9 +16,10 @@ use Illuminate\Support\Carbon;
 class TripTimeline
 {
     /**
-     * Route plot width in points; the height follows the route's shape.
+     * Route plot width in points, to fit the card on a 360-wide phone; the
+     * height follows the route's shape.
      */
-    public const ROUTE_WIDTH = 300;
+    public const ROUTE_WIDTH = 272;
 
     public const ROUTE_MAX_HEIGHT = 260;
 
@@ -27,6 +28,8 @@ class TripTimeline
     public const MAX_ROUTE_DOTS = 160;
 
     public const CHART_HEIGHT = 110;
+
+    public const MAX_MAP_POINTS = 900;
 
     public const MAX_CHART_BARS = 36;
 
@@ -50,6 +53,19 @@ class TripTimeline
         'medium' => 'bg-green-500',
         'fast' => 'bg-amber-500',
         'over' => 'bg-red-600',
+    ];
+
+    /**
+     * The same colours for the map.
+     *
+     * @var array<string, string>
+     */
+    public const BAND_HEX = [
+        'stopped' => '#A1A1AA',
+        'slow' => '#0EA5E9',
+        'medium' => '#22C55E',
+        'fast' => '#F59E0B',
+        'over' => '#DC2626',
     ];
 
     /**
@@ -148,12 +164,12 @@ class TripTimeline
     }
 
     /**
-     * Downsampled route as dots positioned inside a ROUTE_WIDTH-wide box
+     * Downsampled route as dots positioned inside a $width-wide box
      * (equirectangular projection, north up, aspect ratio kept).
      *
      * @return array{height: int, dots: list<array{x: int, y: int, size: int, color: string}>}
      */
-    public function route(): array
+    public function route(int $width = self::ROUTE_WIDTH, int $maxHeight = self::ROUTE_MAX_HEIGHT, int $maxDots = self::MAX_ROUTE_DOTS): array
     {
         if (! $this->hasRoute()) {
             return ['height' => 0, 'dots' => []];
@@ -167,12 +183,12 @@ class TripTimeline
         $spanX = max(($maxLng - $minLng) * $lngScale, 1e-9);
         $spanY = max($maxLat - $minLat, 1e-9);
 
-        $inner = self::ROUTE_WIDTH - self::ROUTE_DOT_SIZE;
-        $scale = min($inner / $spanX, (self::ROUTE_MAX_HEIGHT - self::ROUTE_DOT_SIZE) / $spanY);
+        $inner = $width - self::ROUTE_DOT_SIZE;
+        $scale = min($inner / $spanX, ($maxHeight - self::ROUTE_DOT_SIZE) / $spanY);
         $offsetX = ($inner - $spanX * $scale) / 2;
-        $height = min(self::ROUTE_MAX_HEIGHT, (int) ceil($spanY * $scale) + self::ROUTE_DOT_SIZE);
+        $height = min($maxHeight, (int) ceil($spanY * $scale) + self::ROUTE_DOT_SIZE);
 
-        $sampled = $this->sample($this->points, self::MAX_ROUTE_DOTS);
+        $sampled = $this->sample($this->points, $maxDots);
         $lastIndex = count($sampled) - 1;
 
         $dots = [];
@@ -183,7 +199,7 @@ class TripTimeline
             $centering = intdiv($size - self::ROUTE_DOT_SIZE, 2);
 
             $dots[] = [
-                'x' => max(0, (int) round($offsetX + ($point['longitude'] - $minLng) * $lngScale * $scale) - $centering),
+                'x' => min($width - $size, max(0, (int) round($offsetX + ($point['longitude'] - $minLng) * $lngScale * $scale) - $centering)),
                 'y' => max(0, (int) round(($maxLat - $point['latitude']) * $scale) - $centering),
                 'size' => $size,
                 'color' => match (true) {
@@ -198,6 +214,43 @@ class TripTimeline
         usort($dots, fn (array $a, array $b): int => $a['size'] <=> $b['size']);
 
         return ['height' => $height, 'dots' => $dots];
+    }
+
+    /**
+     * The route as stretches of one speed band, for the map: encoded
+     * polylines ("p") with their colour ("c").
+     *
+     * @return list<array{p: string, c: string}>
+     */
+    public function mapSegments(): array
+    {
+        if (! $this->hasRoute()) {
+            return [];
+        }
+
+        $stretches = [];
+        $previous = null;
+
+        foreach ($this->sample($this->points, self::MAX_MAP_POINTS) as $point) {
+            $spot = [$point['latitude'], $point['longitude']];
+            $band = $this->band($point['speed']);
+
+            if ($previous !== null && ($stretches === [] || $stretches[array_key_last($stretches)]['band'] !== $band)) {
+                // Start where the last stretch ended, so the line has no gaps.
+                $stretches[] = ['band' => $band, 'points' => [$previous]];
+            }
+
+            if ($previous !== null) {
+                $stretches[array_key_last($stretches)]['points'][] = $spot;
+            }
+
+            $previous = $spot;
+        }
+
+        return array_map(fn (array $stretch): array => [
+            'p' => Polyline::encode($stretch['points']),
+            'c' => self::BAND_HEX[$stretch['band']],
+        ], $stretches);
     }
 
     /**
@@ -216,10 +269,10 @@ class TripTimeline
         $unit = $this->setting->speedUnit();
 
         return array_map(fn (array $slice): array => [
-            'label' => $slice['from']->format('H:i'),
+            'label' => LocalTime::of($slice['from'])->format('H:i'),
             'height' => $slice['average'] > 0 ? max(2, (int) round($slice['average'] / $maxSpeed * self::CHART_HEIGHT)) : 0,
             'color' => self::BAND_COLORS[$this->band($slice['average'])],
-            'a11y' => $slice['from']->format('H:i').': '.number_format($this->setting->speed($slice['average'])).' '.$unit,
+            'a11y' => LocalTime::of($slice['from'])->format('H:i').': '.number_format($this->setting->speed($slice['average'])).' '.$unit,
         ], $slices);
     }
 
@@ -236,8 +289,8 @@ class TripTimeline
         }
 
         return array_map(fn (array $slice): array => [
-            'from' => $slice['from']->format('H:i'),
-            'to' => $slice['to']->format('H:i'),
+            'from' => LocalTime::of($slice['from'])->format('H:i'),
+            'to' => LocalTime::of($slice['to'])->format('H:i'),
             'distance' => $this->setting->distance($slice['meters']),
             'average' => $this->setting->speed($slice['average']),
             'max' => $this->setting->speed($slice['max']),

@@ -164,3 +164,29 @@ it('re-registers driving detection quietly when the app opens', function () {
 
     $this->bridge->assertCalled('SpeedTracker.SetAutoRecord', fn (array $params) => $params['enabled'] === true && $params['request'] === false && $params['mode'] === 'auto');
 });
+
+it('notices a trip stopped from the notification while the speed screen is open', function () {
+    $screen = Native::test(Speedometer::class)->tap('Start trip');
+    $trip = Trip::sole();
+    $endedAt = now()->addMinutes(3);
+
+    $this->nativeState['finished'] = [[
+        'id' => $trip->watch_id,
+        'started_at' => $trip->started_at->getTimestampMs(),
+        'ended_at' => $endedAt->getTimestampMs(),
+        'source' => 'app',
+    ]];
+
+    $screen->firePoll('syncNativeTrip')->assertSee('Start trip')->assertSet('tripId', null);
+
+    expect($trip->fresh()->ended_at->getTimestamp())->toBe($endedAt->getTimestamp());
+});
+
+it('picks up a trip started from the widget while the speed screen is open', function () {
+    $screen = Native::test(Speedometer::class)->assertSee('Start trip');
+    $this->nativeState['active'] = ['id' => 'widget-9', 'started_at' => now()->getTimestampMs(), 'source' => 'widget'];
+
+    $screen->firePoll('syncNativeTrip')->assertSee('Stop trip');
+
+    expect(Trip::sole()->watch_id)->toBe('widget-9');
+});

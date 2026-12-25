@@ -3,6 +3,7 @@
 namespace App\NativeComponents;
 
 use App\Models\Expense;
+use App\Support\LocalTime;
 use App\Support\Odometer;
 use App\Support\OilChange;
 use App\Support\SwitchesVehicle;
@@ -40,7 +41,7 @@ class ExpenseLog extends NativeComponent
     #[Computed]
     public function yearTotals(): array
     {
-        return Expense::totalsByCategory(today()->startOfYear());
+        return Expense::totalsByCategory(LocalTime::today()->startOfYear());
     }
 
     /**

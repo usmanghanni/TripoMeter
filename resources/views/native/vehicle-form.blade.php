@@ -1,5 +1,8 @@
-<scroll-view fill class="bg-theme-background">
-    <column class="gap-4 p-6">
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
+<scroll-view fill class="{{ $ui->screen() }}">
+    <column class="w-full gap-4 px-5 py-4">
         <column class="gap-1">
             <outlined-text-input label="Name" native:model="name" placeholder="e.g. Corolla, CD 70" />
             @isset($fieldErrors['name'])

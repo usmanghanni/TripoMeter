@@ -5,13 +5,13 @@ namespace App\NativeComponents;
 use App\Models\Setting;
 use App\Models\Vehicle;
 use App\SpeedTracker\SpeedTracker;
-use App\Support\Appearance;
 use Illuminate\View\View;
 use Native\Mobile\Edge\NativeComponent;
 use Native\Mobile\Facades\Dialog;
 
 /**
  * Edits a draft of the settings; nothing is written until Save is tapped.
+ * How the app looks has its own screen (Look).
  */
 class Settings extends NativeComponent
 {
@@ -37,8 +37,8 @@ class Settings extends NativeComponent
      */
     public const AUTO_RECORD_HELP = [
         'permission_required' => 'To record automatically, allow Location, Physical activity and Notifications, then tap Save again.',
-        'background_location_required' => 'Choose "Allow all the time" for location so trips can start while Tripometer is closed, then come back and tap Save again.',
-        'unavailable' => 'Automatic recording needs Android with Google Play services and the latest Tripometer build.',
+        'background_location_required' => 'Choose "Allow all the time" for location so trips can start while the app is closed, then come back and tap Save again.',
+        'unavailable' => 'Automatic recording needs Android with Google Play services and the latest version of the app.',
     ];
 
     public string $unit = 'kmh';
@@ -75,13 +75,6 @@ class Settings extends NativeComponent
      */
     public string $autoRecordMode = 'ask';
 
-    /**
-     * 'system', 'light' or 'dark'.
-     */
-    public string $themeMode = 'system';
-
-    public string $accent = 'teal';
-
     public bool $hasUnsavedChanges = false;
 
     public function mount(): void
@@ -97,8 +90,6 @@ class Settings extends NativeComponent
         $this->refuelReminders = $setting->refuel_reminders ?? true;
         $this->autoRecord = (bool) $setting->auto_record;
         $this->autoRecordMode = $setting->auto_record_mode === 'auto' ? 'auto' : 'ask';
-        $this->themeMode = array_key_exists((string) $setting->theme_mode, Appearance::MODES) ? $setting->theme_mode : 'system';
-        $this->accent = array_key_exists((string) $setting->accent, Appearance::ACCENTS) ? $setting->accent : 'teal';
     }
 
     public function navTitle(): string
@@ -154,26 +145,6 @@ class Settings extends NativeComponent
         $this->hasUnsavedChanges = true;
     }
 
-    public function setThemeMode(string $mode): void
-    {
-        if (! array_key_exists($mode, Appearance::MODES) || $mode === $this->themeMode) {
-            return;
-        }
-
-        $this->themeMode = $mode;
-        $this->hasUnsavedChanges = true;
-    }
-
-    public function setAccent(string $accent): void
-    {
-        if (! array_key_exists($accent, Appearance::ACCENTS) || $accent === $this->accent) {
-            return;
-        }
-
-        $this->accent = $accent;
-        $this->hasUnsavedChanges = true;
-    }
-
     public function testAlert(): void
     {
         SpeedTracker::playAlertSound((int) round($this->alertVolume));
@@ -182,10 +153,9 @@ class Settings extends NativeComponent
     public function save(): void
     {
         $setting = Setting::current();
-        $setting->update($this->draft()->only(['unit', 'speed_limit_kmh', 'road_limit_alerts', 'alert_mode', 'alert_volume', 'refuel_reminders', 'auto_record', 'auto_record_mode', 'theme_mode', 'accent']));
+        $setting->update($this->draft()->only(['unit', 'speed_limit_kmh', 'road_limit_alerts', 'alert_mode', 'alert_volume', 'refuel_reminders', 'auto_record', 'auto_record_mode']));
 
         SpeedTracker::setSpeedUnit($setting->unit);
-        Appearance::apply($setting->theme_mode, $setting->accent);
         $this->hasUnsavedChanges = false;
 
         // The choice is kept even while permissions are pending; the Speed
@@ -199,6 +169,11 @@ class Settings extends NativeComponent
         }
 
         Dialog::toast('Settings saved');
+    }
+
+    public function openLook(): void
+    {
+        $this->navigate('/settings/look');
     }
 
     public function openAbout(): void
@@ -235,13 +210,14 @@ class Settings extends NativeComponent
             'refuel_reminders' => $this->refuelReminders,
             'auto_record' => $this->autoRecord,
             'auto_record_mode' => $this->autoRecordMode,
-            'theme_mode' => $this->themeMode,
-            'accent' => $this->accent,
         ]);
     }
 
     public function render(): View
     {
+        $vehicle = Vehicle::current();
+        $otherVehicles = Vehicle::count() - 1;
+
         return view('native.settings', [
             'limitLabel' => (int) round($this->speedLimit),
             'unitLabel' => self::UNITS[$this->unit],
@@ -249,10 +225,7 @@ class Settings extends NativeComponent
             'units' => self::UNITS,
             'alertModes' => self::ALERT_MODES,
             'autoRecordModes' => self::AUTO_RECORD_MODES,
-            'themeModes' => Appearance::MODES,
-            'accents' => Appearance::ACCENTS,
-            'vehicle' => Vehicle::current(),
-            'vehicleCount' => Vehicle::count(),
+            'vehicleLabel' => $vehicle->name.($otherVehicles > 0 ? " and {$otherVehicles} more" : ''),
         ]);
     }
 }

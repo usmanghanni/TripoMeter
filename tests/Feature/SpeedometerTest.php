@@ -189,6 +189,9 @@ it('toggles a full screen HUD without tab or nav bars', function () {
         ->assertSee('HUD')
         ->tap('HUD')
         ->assertSet('isHudMode', true)
+        ->assertElement('trip_map', fn (array $node) => $node['props']['follow'] === true)
+        ->tap('Numbers')
+        ->assertMissingElement('trip_map')
         ->assertSee('Tap anywhere to exit');
 
     expect((new TabsLayout)->tabBar($screen->instance()))->toBeNull()
@@ -254,4 +257,31 @@ it('stores heading and altitude with each point', function () {
     expect($trip->points()->sole())
         ->heading->toBe(180.0)
         ->altitude->toBe(250.5);
+});
+
+it('leaves the HUD on back instead of leaving the screen', function () {
+    Native::fakeBridge();
+
+    Native::test(Speedometer::class)
+        ->tap('HUD')
+        ->pressBack()
+        ->assertSet('isHudMode', false)
+        ->assertSee('Start trip');
+});
+
+it('starts only one trip on a double tap', function () {
+    Native::fakeBridge();
+
+    Native::test(Speedometer::class)->call('startTrip')->call('startTrip');
+
+    expect(Trip::count())->toBe(1);
+});
+
+it('explains a denied location permission in words', function () {
+    Native::fakeBridge();
+
+    Native::test(Speedometer::class)
+        ->emitNative(LocationUpdated::class, ['success' => false, 'error' => 'permission_denied', 'id' => Speedometer::LIVE_WATCH_ID])
+        ->assertSee('Location access is off.')
+        ->assertDontSee('permission_denied');
 });

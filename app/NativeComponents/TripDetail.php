@@ -61,6 +61,17 @@ class TripDetail extends NativeComponent
         return $this->trip ? TripTimeline::for($this->trip, $this->settings) : null;
     }
 
+    #[Computed]
+    public function mapSegments(): string
+    {
+        return json_encode($this->timeline?->mapSegments() ?? []);
+    }
+
+    public function openMap(): void
+    {
+        $this->navigate("/trips/{$this->tripId}/map");
+    }
+
     public function openRouteInMaps(): void
     {
         if ($url = $this->timeline?->mapsUrl()) {

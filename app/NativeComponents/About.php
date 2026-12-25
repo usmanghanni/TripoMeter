@@ -6,6 +6,7 @@ use App\Models\Setting;
 use App\SpeedTracker\SpeedTracker;
 use App\Support\OpenSourceLicenses;
 use App\Support\UpdateCheck;
+use App\Support\UpdatesItself;
 use App\Tasks\CheckForUpdate;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
@@ -17,6 +18,8 @@ use Native\Mobile\Facades\Browser;
  */
 class About extends NativeComponent
 {
+    use UpdatesItself;
+
     public const WEBSITE = 'https://usmanghanni.github.io/TripoMeter/';
 
     public const PRIVACY_POLICY = self::WEBSITE.'privacy.html';
@@ -27,6 +30,11 @@ class About extends NativeComponent
 
     public bool $updateChecks = true;
 
+    /**
+     * Fetch new versions ahead of time, on Wi-Fi.
+     */
+    public bool $autoUpdate = true;
+
     public bool $isChecking = false;
 
     /**
@@ -34,15 +42,12 @@ class About extends NativeComponent
      */
     public ?string $checkMessage = null;
 
-    /**
-     * @var array{version: string, installed: string, url: string, page: string, notes: string}|null
-     */
-    public ?array $update = null;
-
     public function mount(): void
     {
         $this->updateChecks = (bool) (Setting::current()->update_checks ?? true);
+        $this->autoUpdate = (bool) (Setting::current()->auto_update ?? true);
         $this->update = UpdateCheck::available(includeDismissed: true);
+        $this->downloadInBackground();
     }
 
     public function navTitle(): string
@@ -73,6 +78,12 @@ class About extends NativeComponent
         Setting::current()->update(['update_checks' => $this->updateChecks]);
     }
 
+    public function updatedAutoUpdate(): void
+    {
+        Setting::current()->update(['auto_update' => $this->autoUpdate]);
+        $this->downloadInBackground();
+    }
+
     public function checkNow(): void
     {
         $this->isChecking = true;
@@ -89,18 +100,12 @@ class About extends NativeComponent
                     $this->appInfo === null => 'This build can\'t tell its version, so it can\'t compare.',
                     default => 'You have the latest version.',
                 };
+                $this->downloadInBackground();
             })
             ->failed(function (): void {
                 $this->isChecking = false;
                 $this->checkMessage = 'Couldn\'t reach GitHub. Check your connection and try again.';
             });
-    }
-
-    public function downloadUpdate(): void
-    {
-        if ($this->update) {
-            Browser::open($this->update['url']);
-        }
     }
 
     public function openLink(string $link): void

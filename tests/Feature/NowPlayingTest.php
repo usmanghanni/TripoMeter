@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Setting;
 use App\NativeComponents\Speedometer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Native\Mobile\Testing\Native;
@@ -34,6 +35,7 @@ it('shows the playing track and controls the music app', function () {
 });
 
 it('shows music controls in the HUD too', function () {
+    Setting::current()->update(['hud_map' => false]);
     Native::fakeBridge()->respondTo('SpeedTracker.NowPlaying', [
         'supported' => true, 'access' => true, 'active' => true, 'playing' => false,
         'title' => 'Blinding Lights', 'artist' => 'The Weeknd', 'app' => 'Spotify',

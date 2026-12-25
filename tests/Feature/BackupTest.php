@@ -182,3 +182,20 @@ it('opens export and import from settings', function () {
     Native::visit('/settings')->call('openExport')->assertNavigatedTo('/backup/export');
     Native::visit('/settings')->call('openImport')->assertNavigatedTo('/backup/import');
 });
+
+it('keeps identical expenses from the same day', function () {
+    Expense::factory()->count(2)->create(['spent_on' => '2026-10-01', 'category' => 'parking', 'amount' => 50]);
+    $backup = TripBackup::build([], includeFuel: true);
+    Expense::query()->delete();
+
+    expect(TripBackup::import($backup, [], includeFuel: true)['expenses'])->toBe(2)
+        ->and(TripBackup::import($backup, [], includeFuel: true))->toMatchArray(['expenses' => 0, 'skipped' => 2])
+        ->and(Expense::count())->toBe(2);
+});
+
+it('does not wait for a save dialog that never opened', function () {
+    ($this->makeTrip)('2026-10-01 08:00:00', 'Commute');
+    $this->bridge->respondTo('SpeedTracker.SaveFile', ['started' => false]);
+
+    Native::test(ExportData::class)->tap('Export')->assertSet('isSaving', false);
+});

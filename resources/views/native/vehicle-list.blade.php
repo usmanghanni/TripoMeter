@@ -1,7 +1,10 @@
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
 @use('App\Icons\Ios')
 @use('App\Icons\Android')
 
-<column fill class="bg-theme-background">
+<column fill class="{{ $ui->screen() }}">
     <column class="gap-2 p-4">
         <text class="text-sm text-theme-on-surface-variant">Trips, fill-ups and expenses are kept per vehicle. New trips are recorded for the current one; switch it from the Speed, Trips or Fuel screens.</text>
         <button variant="primary" :ios-icon="Ios::Plus" :android-icon="Android::Add" @press="addVehicle" class="w-full">Add vehicle</button>

@@ -1,21 +1,15 @@
-<scroll-view fill class="bg-theme-background">
-    <column class="gap-6 p-6">
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
+<scroll-view fill class="{{ $ui->screen() }}">
+    <column class="w-full gap-4 px-5 py-4">
         @include('native.partials.vehicle-switcher', ['vehicles' => $this->vehicles, 'currentVehicle' => $this->currentVehicle])
 
-        <row class="w-full gap-2">
-            @foreach (['daily' => 'Daily', 'monthly' => 'Monthly'] as $value => $label)
-                <button
-                    variant="{{ $period === $value ? 'primary' : 'ghost' }}"
-                    @press="setPeriod('{{ $value }}')"
-                    a11y-label="{{ $label }} chart{{ $period === $value ? ', selected' : '' }}"
-                    class="flex-1"
-                >{{ $label }}</button>
-            @endforeach
-        </row>
+        @include('native.partials.segmented', ['options' => ['daily' => 'Daily', 'monthly' => 'Monthly'], 'selected' => $period, 'action' => 'setPeriod', 'a11y' => 'Chart'])
 
-        <column class="gap-1">
+        <column class="{{ $ui->hero() }} gap-1">
             <text class="text-sm text-theme-on-surface-variant">{{ $period === 'monthly' ? 'Last 12 months' : 'Last 14 days' }}</text>
-            <text class="text-3xl font-bold text-theme-on-surface">{{ number_format($total, 1) }} {{ $this->settings->distanceUnit() }}</text>
+            <text font="{{ $ui->numerals() }}" class="{{ $ui->numeralWeight() }} text-5xl text-theme-on-surface">{{ number_format($total, 1) }} {{ $this->settings->distanceUnit() }}</text>
         </column>
 
         @include('native.partials.bar-chart', [
@@ -29,11 +23,11 @@
         ])
 
         <row class="w-full gap-3">
-            <column class="flex-1 rounded-2xl bg-theme-surface p-4">
+            <column class="{{ $ui->tile() }}">
                 <text class="text-xs text-theme-on-surface-variant">Avg per active {{ $period === 'monthly' ? 'month' : 'day' }}</text>
                 <text class="text-xl font-bold text-theme-on-surface">{{ number_format($average, 1) }} {{ $this->settings->distanceUnit() }}</text>
             </column>
-            <column class="flex-1 rounded-2xl bg-theme-surface p-4">
+            <column class="{{ $ui->tile() }}">
                 <text class="text-xs text-theme-on-surface-variant">Best {{ $period === 'monthly' ? 'month' : 'day' }}</text>
                 <text class="text-xl font-bold text-theme-on-surface">{{ number_format($best, 1) }} {{ $this->settings->distanceUnit() }}</text>
             </column>

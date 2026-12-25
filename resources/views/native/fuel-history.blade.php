@@ -1,7 +1,10 @@
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
 @use('App\Icons\Ios')
 @use('App\Icons\Android')
 
-<column fill class="bg-theme-background">
+<column fill class="{{ $ui->screen() }}">
     <column class="p-4">
         <button variant="primary" :ios-icon="Ios::Plus" :android-icon="Android::Add" @press="addFill" class="w-full">Add fill-up</button>
     </column>

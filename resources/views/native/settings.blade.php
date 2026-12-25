@@ -1,67 +1,35 @@
+@php
+    $ui = \App\Support\UiStyle::current();
+@endphp
 @use('App\Icons\Ios')
 @use('App\Icons\Android')
 
-<scroll-view fill class="bg-theme-background">
-    <column class="gap-6 p-6">
-        <column class="gap-2">
-            <text class="text-sm font-bold text-theme-on-surface">Theme</text>
-            <row class="w-full gap-2">
-                @foreach ($themeModes as $value => $label)
-                    <button
-                        variant="{{ $themeMode === $value ? 'primary' : 'ghost' }}"
-                        @press="setThemeMode('{{ $value }}')"
-                        a11y-label="{{ $label }} theme{{ $themeMode === $value ? ', selected' : '' }}"
-                        class="flex-1"
-                    >{{ $label }}</button>
-                @endforeach
-            </row>
-            <row class="w-full justify-between">
-                @foreach ($accents as $value => $palette)
-                    <column
-                        class="h-10 w-10 items-center justify-center rounded-full bg-[{{ $palette['light']['primary'] }}] {{ $accent === $value ? 'border-4 border-theme-on-surface' : '' }}"
-                        @press="setAccent('{{ $value }}')"
-                        a11y-label="{{ $palette['label'] }} accent{{ $accent === $value ? ', selected' : '' }}"
-                    >
-                        @if ($accent === $value)
-                            <icon :ios="Ios::Checkmark" :android="Android::Check" :size="18" class="text-white" />
-                        @endif
-                    </column>
-                @endforeach
-            </row>
+<column fill class="{{ $ui->screen() }}">
+    <scroll-view class="w-full flex-1">
+    <column class="w-full gap-4 px-5 py-4">
+        <row class="{{ $ui->hero() }} items-center gap-4" @press="openLook" a11y-label="Look: {{ $ui->label() }} style" a11y-hint="Change the style, theme and colour">
+            <native:speed-dial class="h-[56] w-[56]" :value="0.7" :stroke="$ui->dialStroke() / 2" />
+            <column class="flex-1">
+                <text class="text-lg font-bold text-theme-on-surface">Look</text>
+                <text class="text-sm text-theme-on-surface-variant">{{ $ui->label() }} style. Change it, or pick your own colour</text>
+            </column>
+            <icon :ios="Ios::ChevronRight" :android="Android::ChevronRight" :size="24" class="text-theme-on-surface-variant" />
+        </row>
+
+        <column class="{{ $ui->card() }} gap-3">
+            <text class="text-base font-bold text-theme-on-surface">Units</text>
+            @include('native.partials.segmented', ['options' => $units, 'selected' => $unit, 'action' => 'setUnit', 'a11y' => 'Speed unit'])
         </column>
 
-        <column class="gap-2">
-            <text class="text-sm font-bold text-theme-on-surface">Units</text>
-            <row class="w-full gap-2">
-                @foreach ($units as $value => $label)
-                    <button
-                        variant="{{ $unit === $value ? 'primary' : 'ghost' }}"
-                        @press="setUnit('{{ $value }}')"
-                        a11y-label="Speed unit {{ $label }}{{ $unit === $value ? ', selected' : '' }}"
-                        class="flex-1"
-                    >{{ $label }}</button>
-                @endforeach
-            </row>
-        </column>
-
-        <column class="gap-2">
-            <text class="text-sm font-bold text-theme-on-surface">Alert</text>
-            <row class="w-full gap-2">
-                @foreach ($alertModes as $value => $label)
-                    <button
-                        variant="{{ $alertMode === $value ? 'primary' : 'ghost' }}"
-                        @press="setAlertMode('{{ $value }}')"
-                        a11y-label="Alert {{ $label }}{{ $alertMode === $value ? ', selected' : '' }}"
-                        class="flex-1"
-                    >{{ $label }}</button>
-                @endforeach
-            </row>
+        <column class="{{ $ui->card() }} gap-3">
+            <text class="text-base font-bold text-theme-on-surface">Alert</text>
+            @include('native.partials.segmented', ['options' => $alertModes, 'selected' => $alertMode, 'action' => 'setAlertMode', 'a11y' => 'Alert'])
         </column>
 
         @if ($alertMode !== 'vibrate')
-            <column class="gap-2">
+            <column class="{{ $ui->card() }} gap-3">
                 <row class="w-full items-center justify-between">
-                    <text class="text-sm font-bold text-theme-on-surface">Alert volume · {{ (int) round($alertVolume) }}%</text>
+                    <text class="text-base font-bold text-theme-on-surface">Alert volume · {{ (int) round($alertVolume) }}%</text>
                     <button variant="ghost" @press="testAlert" a11y-hint="Plays the alert sound at this volume">Test</button>
                 </row>
                 <slider min="0" max="100" step="10" native:model="alertVolume" a11y-label="Alert volume" />
@@ -69,67 +37,49 @@
             </column>
         @endif
 
-        <column class="gap-2">
+        <column class="{{ $ui->card() }} gap-3">
             <toggle label="Alert above the road's speed limit" native:model="roadLimitAlerts" />
             <text class="text-xs text-theme-on-surface-variant">Road limits come from OpenStreetMap and need an internet connection. They may be missing or out of date.</text>
         </column>
 
-        <column class="gap-2">
-            <text class="text-sm font-bold text-theme-on-surface">Personal speed limit alert</text>
+        <column class="{{ $ui->card() }} gap-3">
+            <text class="text-base font-bold text-theme-on-surface">Personal speed limit alert</text>
             <text class="text-theme-on-surface-variant">
                 {{ $limitLabel > 0 ? "Alert above {$limitLabel} {$unitLabel}" : 'Off' }}
             </text>
             <slider min="0" :max="$sliderMax" step="5" native:model="speedLimit" a11y-label="Speed limit" />
         </column>
 
-        <column class="gap-2">
-            <text class="text-sm font-bold text-theme-on-surface">Automatic recording</text>
+        <column class="{{ $ui->card() }} gap-3">
+            <text class="text-base font-bold text-theme-on-surface">Automatic recording</text>
             <toggle label="Detect when I'm driving" native:model="autoRecord" />
             @if ($autoRecord)
-                <row class="w-full gap-2">
-                    @foreach ($autoRecordModes as $value => $label)
-                        <button
-                            variant="{{ $autoRecordMode === $value ? 'primary' : 'ghost' }}"
-                            @press="setAutoRecordMode('{{ $value }}')"
-                            a11y-label="{{ $label }}{{ $autoRecordMode === $value ? ', selected' : '' }}"
-                            class="flex-1"
-                        >{{ $label }}</button>
-                    @endforeach
-                </row>
+                @include('native.partials.segmented', ['options' => $autoRecordModes, 'selected' => $autoRecordMode, 'action' => 'setAutoRecordMode', 'a11y' => 'When driving is detected:'])
             @endif
             <text class="text-xs text-theme-on-surface-variant">{{ $autoRecordMode === 'auto'
-                ? 'Starts a trip when your phone detects you\'re in a vehicle and stops it when you get out, even with Tripometer closed. Very short trips are discarded.'
-                : 'When your phone detects you\'re in a vehicle, a notification asks whether to record the trip, and asks again when you get out. Handy if you\'re often a passenger.' }} Needs location "Allow all the time" and Physical activity access. You can also add the Tripometer widget to your home screen to start and stop trips.</text>
+                ? 'Starts a trip when your phone detects you\'re in a vehicle and stops it when you get out, even with '.config('app.name').' closed. Very short trips are discarded.'
+                : 'When your phone detects you\'re in a vehicle, a notification asks whether to record the trip, and asks again when you get out. Handy if you\'re often a passenger.' }} Needs location "Allow all the time" and Physical activity access. You can also add the {{ config('app.name') }} widget to your home screen to start and stop trips.</text>
         </column>
 
-        <column class="gap-2">
-            <text class="text-sm font-bold text-theme-on-surface">Refuel reminders</text>
+        <column class="{{ $ui->card() }} gap-3">
+            <text class="text-base font-bold text-theme-on-surface">Refuel reminders</text>
             <toggle label="Remind me when fuel is likely low" native:model="refuelReminders" />
             <text class="text-xs text-theme-on-surface-variant">Estimated from your fuel log and the trips recorded since the last full tank. Set each vehicle's tank size under Vehicles for a better estimate.</text>
         </column>
 
-        @if ($hasUnsavedChanges)
-            <text class="text-sm text-theme-accent">Unsaved changes</text>
-        @endif
-
-        <button variant="primary" @press="save" class="w-full">Save</button>
-
-        <column class="gap-2">
-            <text class="text-sm font-bold text-theme-on-surface">Vehicles</text>
-            <button variant="ghost" :ios-icon="Ios::CarFill" :android-icon="Android::DirectionsCar" @press="openVehicles" class="w-full" a11y-hint="Add vehicles, tank sizes and oil change intervals">
-                {{ $vehicleCount > 1 ? "{$vehicle->name} · {$vehicleCount} vehicles" : $vehicle->name }}
-            </button>
-            <text class="text-xs text-theme-on-surface-variant">Tank size and oil change interval are set per vehicle.</text>
-        </column>
-
-        <button variant="ghost" :ios-icon="Ios::InfoCircle" :android-icon="Android::Info" @press="openAbout" class="w-full" a11y-hint="Version, updates, licence and privacy policy">About Tripometer</button>
-
-        <column class="gap-2">
-            <text class="text-sm font-bold text-theme-on-surface">Backup</text>
-            <row class="w-full gap-2">
-                <button variant="ghost" :ios-icon="Ios::SquareAndArrowUp" :android-icon="Android::FileDownload" @press="openExport" class="flex-1">Export</button>
-                <button variant="ghost" :ios-icon="Ios::ArrowDownDoc" :android-icon="Android::FileUpload" @press="openImport" class="flex-1">Import</button>
-            </row>
+        <column class="{{ $ui->card() }} gap-1">
+            <list-item headline="Vehicles" supporting="{{ $vehicleLabel }}" @press="openVehicles" a11y-hint="Add vehicles, tank sizes and oil change intervals" />
+            <list-item headline="Export a backup" supporting="A file with your trips, fuel and expenses" @press="openExport" />
+            <list-item headline="Import a backup" supporting="Bring them back on this or another phone" @press="openImport" />
+            <list-item headline="About {{ config('app.name') }}" supporting="Version, updates, licence and privacy policy" @press="openAbout" />
         </column>
     </column>
-</scroll-view>
+    </scroll-view>
+
+    @if ($hasUnsavedChanges)
+        <column class="w-full gap-2 bg-theme-surface px-5 pb-4 pt-3">
+            <text class="text-center text-sm text-theme-on-surface-variant">Unsaved changes</text>
+            <button variant="primary" size="lg" @press="save" class="w-full">Save</button>
+        </column>
+    @endif
+</column>

@@ -3,6 +3,7 @@
 use App\Models\Setting;
 use App\NativeComponents\About;
 use App\NativeComponents\Speedometer;
+use App\SpeedTracker\Events\UpdateProgress;
 use App\Support\OpenSourceLicenses;
 use App\Support\UpdateCheck;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,8 +78,7 @@ it('checks in the background once a day and shows the update on the speed screen
 
     Native::test(Speedometer::class)
         ->assertSee('Update available: 1.1.12')
-        ->assertSee('You have 1.1.10')
-        ->tap('Download');
+        ->assertSee('You have 1.1.10');
 
     Native::test(Speedometer::class); // checked already today
 
@@ -132,9 +132,10 @@ it('checks for updates from the about screen', function () {
     ($this->installed)('1.1.10');
 
     Native::test(About::class)
-        ->assertSee('Version 1.1.12 is available (you have 1.1.10).')
+        ->assertSee('Update available: 1.1.12')
+        ->assertSee('You have 1.1.10')
         ->assertSee('Fixes walking being recorded as trips.')
-        ->assertSee('Download 1.1.12');
+        ->assertSee('Update');
 });
 
 it('credits open source software with up-to-date licences', function () {
@@ -151,4 +152,73 @@ it('credits open source software with up-to-date licences', function () {
 
 it('opens about from settings', function () {
     Native::visit('/settings')->call('openAbout')->assertNavigatedTo('/about');
+});
+
+it('downloads an update and installs it when asked', function () {
+    ($this->installed)('1.1.10');
+    UpdateCheck::fetchLatest();
+    $bridge = Native::fakeBridge()
+        ->respondTo('SpeedTracker.AppInfo', ['version' => '1.1.10', 'code' => 1, 'debug' => false])
+        ->respondTo('SpeedTracker.DownloadUpdate', ['status' => 'downloading'])
+        ->respondTo('SpeedTracker.InstallUpdate', ['status' => 'installing']);
+    Setting::current()->update(['auto_update' => false]);
+
+    $screen = Native::test(Speedometer::class);
+    $bridge->assertNotCalled('SpeedTracker.DownloadUpdate');
+
+    $screen->tap('Update')
+        ->emitNative(UpdateProgress::class, ['state' => 'downloading', 'version' => '1.1.12', 'percent' => 40])
+        ->assertSee('Downloading, 40%');
+    $bridge->assertCalled('SpeedTracker.DownloadUpdate', fn (array $params) => $params['wifi_only'] === false && str_ends_with($params['url'], '.apk'));
+    $bridge->assertNotCalled('SpeedTracker.InstallUpdate');
+
+    $screen->emitNative(UpdateProgress::class, ['state' => 'ready', 'version' => '1.1.12', 'percent' => 100]);
+    $bridge->assertCalled('SpeedTracker.InstallUpdate', fn (array $params) => $params['version'] === '1.1.12');
+});
+
+it('fetches updates ahead of time on Wi-Fi but waits for a tap to install', function () {
+    ($this->installed)('1.1.10');
+    UpdateCheck::fetchLatest();
+    $bridge = Native::fakeBridge()
+        ->respondTo('SpeedTracker.AppInfo', ['version' => '1.1.10', 'code' => 1, 'debug' => false])
+        ->respondTo('SpeedTracker.DownloadUpdate', ['status' => 'ready'])
+        ->respondTo('SpeedTracker.InstallUpdate', ['status' => 'permission_required']);
+
+    $screen = Native::test(Speedometer::class)->assertSee('Install');
+    $bridge->assertCalled('SpeedTracker.DownloadUpdate', fn (array $params) => $params['wifi_only'] === true);
+    $bridge->assertNotCalled('SpeedTracker.InstallUpdate');
+
+    $screen->tap('Install')->assertSee('Allow this app to install updates');
+});
+
+it('says why an update failed and lets the user retry', function () {
+    ($this->installed)('1.1.10');
+    UpdateCheck::fetchLatest();
+
+    Native::test(Speedometer::class)
+        ->emitNative(UpdateProgress::class, ['state' => 'failed', 'version' => '1.1.12', 'error' => 'The download was damaged'])
+        ->assertSee('The download was damaged')
+        ->assertSee('Update');
+});
+
+it('opens the download in the browser where the app cannot install it', function () {
+    ($this->installed)('1.1.10');
+    UpdateCheck::fetchLatest();
+    $bridge = Native::fakeBridge()
+        ->respondTo('SpeedTracker.AppInfo', ['version' => '1.1.10', 'code' => 1, 'debug' => false])
+        ->withoutCapability('SpeedTracker.DownloadUpdate');
+
+    Native::test(Speedometer::class)->tap('Update');
+
+    $bridge->assertCalled('Browser.Open');
+});
+
+it('reads the checksum GitHub publishes for a download', function () {
+    $release = UpdateCheck::parseRelease(['tag_name' => 'v2.0.0', 'assets' => [
+        ['name' => 'App.apk', 'browser_download_url' => 'https://example.test/App.apk', 'digest' => 'sha256:'.str_repeat('AB', 32)],
+        ['name' => 'App-debug.apk', 'browser_download_url' => 'https://example.test/App-debug.apk'],
+    ]]);
+
+    expect($release['assets'][0]['sha256'])->toBe(str_repeat('ab', 32))
+        ->and($release['assets'][1]['sha256'])->toBeNull();
 });
