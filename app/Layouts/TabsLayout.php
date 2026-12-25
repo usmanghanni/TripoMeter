@@ -15,7 +15,8 @@ class TabsLayout extends NativeLayout
 {
     public function navBar(NativeComponent $screen): ?NavBar
     {
-        if (self::isHud($screen)) {
+        // On its side the Speed screen needs the height more than a title.
+        if (self::isHud($screen) || ($screen instanceof Speedometer && $screen->isLandscape)) {
             return null;
         }
 

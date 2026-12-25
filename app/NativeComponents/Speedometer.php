@@ -23,8 +23,10 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
+use Native\Mobile\Attributes\On;
 use Native\Mobile\Attributes\Poll;
 use Native\Mobile\Edge\NativeComponent;
+use Native\Mobile\Events\System\OrientationChanged;
 use Native\Mobile\Facades\Geolocation;
 use Native\Mobile\Facades\Haptics;
 use Native\Mobile\Facades\System;
@@ -142,8 +144,20 @@ class Speedometer extends NativeComponent
 
     public int $lastRerouteAt = 0;
 
+    /**
+     * The phone is on its side: figures go beside the dial or map, not below.
+     */
+    public bool $isLandscape = false;
+
+    #[On(OrientationChanged::class)]
+    public function rotated(string $orientation): void
+    {
+        $this->isLandscape = $orientation === 'landscape';
+    }
+
     public function mount(): void
     {
+        $this->isLandscape = System::isLandscape();
         SpeedTracker::keepScreenOn();
         $this->openRequestedHud();
         SpeedTracker::setSpeedUnit(Setting::current()->unit);
@@ -178,6 +192,7 @@ class Speedometer extends NativeComponent
      */
     public function onResume(): void
     {
+        $this->isLandscape = System::isLandscape();
         $this->openRequestedHud();
         $this->guidance = Navigation::active() ? $this->guidance : null;
         $activeTrip = NativeTrips::sync();

@@ -74,6 +74,8 @@ private data class TripMapState(
     val dark: Boolean,
     val insetTop: Float,
     val insetBottom: Float,
+    val insetLeft: Float,
+    val insetRight: Float,
 )
 
 /** `<native:trip-map>` on Android: MapLibre with OpenFreeMap tiles, no API key. */
@@ -100,6 +102,8 @@ object TripMapRenderer {
             },
             insetTop = props.getFloat("inset_top", 0f),
             insetBottom = props.getFloat("inset_bottom", 0f),
+            insetLeft = props.getFloat("inset_left", 0f),
+            insetRight = props.getFloat("inset_right", 0f),
         )
         val label = props.getString("a11y_label", "Map")
 
@@ -136,7 +140,7 @@ object TripMapRenderer {
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = (state.insetTop + 12f).dp, end = 12.dp),
+                        .padding(top = (state.insetTop + 12f).dp, end = (state.insetRight + 12f).dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.End,
                 ) {
@@ -299,7 +303,7 @@ private class TripMapController(context: Context, private val onMoved: (Boolean)
         settings.isLogoEnabled = false
         settings.isCompassEnabled = false
         settings.attributionGravity = Gravity.BOTTOM or Gravity.START
-        settings.setAttributionMargins(px(8f), 0, 0, px(next.insetBottom + 8f))
+        settings.setAttributionMargins(px(next.insetLeft + 8f), 0, 0, px(next.insetBottom + 8f))
 
         draw()
         moveCamera(animate = isPlaced)
@@ -434,6 +438,8 @@ private class TripMapController(context: Context, private val onMoved: (Boolean)
 
         val top = px(now.insetTop)
         val bottom = px(now.insetBottom)
+        val left = px(now.insetLeft)
+        val right = px(now.insetRight)
 
         if (now.follow) {
             val position = position(now) ?: return
@@ -443,7 +449,7 @@ private class TripMapController(context: Context, private val onMoved: (Boolean)
                 .bearing(now.heading ?: ready.cameraPosition.bearing)
                 .tilt(FOLLOW_TILT)
                 // Extra room above, so more of the road ahead is in view.
-                .padding(0.0, top + mapView.height * 0.2, 0.0, bottom.toDouble())
+                .padding(left.toDouble(), top + mapView.height * 0.2, right.toDouble(), bottom.toDouble())
                 .build()
             val update = CameraUpdateFactory.newCameraPosition(camera)
 
@@ -475,7 +481,7 @@ private class TripMapController(context: Context, private val onMoved: (Boolean)
 
         if (points.distinct().size >= 2) {
             val bounds = LatLngBounds.Builder().includes(points).build()
-            ready.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, margin, margin + top, margin, margin + bottom))
+            ready.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, margin + left, margin + top, margin + right, margin + bottom))
             isPlaced = true
         } else if (points.isNotEmpty()) {
             ready.moveCamera(CameraUpdateFactory.newLatLngZoom(points.first(), FOLLOW_ZOOM))

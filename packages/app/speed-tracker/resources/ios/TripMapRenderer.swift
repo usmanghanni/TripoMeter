@@ -15,6 +15,8 @@ private struct TripMapState: Equatable {
     var embedded = false
     var insetTop: CGFloat = 0
     var insetBottom: CGFloat = 0
+    var insetLeft: CGFloat = 0
+    var insetRight: CGFloat = 0
 
     var position: CLLocationCoordinate2D? {
         guard let latitude, let longitude else { return nil }
@@ -45,7 +47,9 @@ struct TripMapRenderer: View {
             interactive: props.getBool("interactive"),
             embedded: props.getBool("embedded"),
             insetTop: CGFloat(props.getFloat("inset_top")),
-            insetBottom: CGFloat(props.getFloat("inset_bottom"))
+            insetBottom: CGFloat(props.getFloat("inset_bottom")),
+            insetLeft: CGFloat(props.getFloat("inset_left")),
+            insetRight: CGFloat(props.getFloat("inset_right"))
         )
         let appearance = props.getString("appearance", default: "system")
         let dark = appearance == "dark" || (appearance != "light" && colorScheme == .dark)
@@ -64,7 +68,7 @@ struct TripMapRenderer: View {
                         }
                     }
                     .padding(.top, state.insetTop + 12)
-                    .padding(.trailing, 12)
+                    .padding(.trailing, state.insetRight + 12)
                 }
             }
             // A still map lets taps through to the element's own @press.
@@ -192,7 +196,7 @@ private final class TripMapController: NSObject, ObservableObject, MKMapViewDele
     private func place(_ map: MKMapView, animated: Bool) {
         guard !isMoved else { return }
 
-        map.layoutMargins = UIEdgeInsets(top: state.insetTop, left: 0, bottom: state.insetBottom, right: 0)
+        map.layoutMargins = UIEdgeInsets(top: state.insetTop, left: state.insetLeft, bottom: state.insetBottom, right: state.insetRight)
 
         if state.follow {
             guard let coordinate = state.position else { return }

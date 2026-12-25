@@ -9,9 +9,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Native\Mobile\AsyncTask;
 use Native\Mobile\Events\Geolocation\LocationUpdated;
+use Native\Mobile\Events\System\OrientationChanged;
+use Native\Mobile\System;
 use Native\Mobile\Testing\Native;
 
 uses(RefreshDatabase::class);
+
+// The framework remembers the orientation for the whole process.
+afterEach(fn () => System::rememberOrientation('portrait'));
 
 it('records a trip from start to stop', function () {
     $buffered = [
@@ -284,4 +289,45 @@ it('explains a denied location permission in words', function () {
         ->emitNative(LocationUpdated::class, ['success' => false, 'error' => 'permission_denied', 'id' => Speedometer::LIVE_WATCH_ID])
         ->assertSee('Location access is off.')
         ->assertDontSee('permission_denied');
+});
+
+it('keeps the dial and trip button beside the cards on its side', function () {
+    Native::fakeBridge();
+
+    $screen = Native::test(Speedometer::class)
+        ->emitNative(OrientationChanged::class, ['orientation' => 'landscape'])
+        ->assertSet('isLandscape', true)
+        ->assertElement('speed_dial', fn (array $node) => $node['layout']['width'] === 190.0 || $node['layout']['width'] === 190)
+        ->assertSee('Trip meter')
+        ->tap('Start trip')
+        ->assertSee('Stop trip');
+
+    $screen->emitNative(OrientationChanged::class, ['orientation' => 'portrait'])
+        ->assertSet('isLandscape', false)
+        ->assertSee('Stop trip');
+});
+
+it('drops the title bar on its side but keeps the tabs', function () {
+    Native::fakeBridge();
+    $screen = Native::test(Speedometer::class)->instance();
+    $layout = new TabsLayout;
+
+    expect($layout->navBar($screen))->not->toBeNull();
+
+    $screen->rotated('landscape');
+
+    expect($layout->navBar($screen))->toBeNull()
+        ->and($layout->tabBar($screen))->not->toBeNull();
+});
+
+it('moves the HUD figures beside the map on its side', function () {
+    Native::fakeBridge();
+
+    $screen = Native::test(Speedometer::class)->tap('HUD')
+        ->assertElement('trip_map', fn (array $node) => $node['props']['inset_left'] === 0.0 && $node['props']['inset_bottom'] === 250.0)
+        ->emitNative(OrientationChanged::class, ['orientation' => 'landscape'])
+        ->assertElement('trip_map', fn (array $node) => $node['props']['inset_left'] > 300 && $node['props']['inset_bottom'] === 0.0)
+        ->assertSee('Exit');
+
+    $screen->tap('Numbers')->assertSee('Show map')->tap('Show map')->assertElement('trip_map');
 });

@@ -21,7 +21,7 @@ use Native\Mobile\Edge\Element;
  * - embedded: with interactive, inside a scrolling screen: one finger scrolls
  *   the screen, two move the map
  * - appearance: "light", "dark" or "system"
- * - inset-top, inset-bottom: points covered by other content
+ * - inset-top, inset-bottom, inset-left, inset-right: points covered by other content
  *
  * Give it a :key when the elements around it change, or it is rebuilt.
  */
@@ -63,7 +63,7 @@ class TripMap extends Element
             $this->mapProps[$name] = (bool) ($attrs[$name] ?? false);
         }
 
-        foreach (['inset-top' => 'inset_top', 'inset-bottom' => 'inset_bottom'] as $name => $prop) {
+        foreach (['inset-top' => 'inset_top', 'inset-bottom' => 'inset_bottom', 'inset-left' => 'inset_left', 'inset-right' => 'inset_right'] as $name => $prop) {
             $this->mapProps[$prop] = (float) ($attrs[$name] ?? 0);
         }
 

@@ -476,14 +476,15 @@ return [
         'iphone' => [
             'portrait' => true,
             'upside_down' => false,
-            'landscape_left' => false,
-            'landscape_right' => false,
+            'landscape_left' => true,
+            'landscape_right' => true,
         ],
+        // All four on: any other mix makes Android ignore the phone's rotation lock.
         'android' => [
             'portrait' => true,
-            'upside_down' => false,
-            'landscape_left' => false,
-            'landscape_right' => false,
+            'upside_down' => true,
+            'landscape_left' => true,
+            'landscape_right' => true,
         ],
     ],
 ];
