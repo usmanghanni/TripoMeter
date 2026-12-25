@@ -2,6 +2,7 @@
 
 namespace App\NativeComponents;
 
+use App\Models\SavedPlace;
 use App\Models\Setting;
 use App\Models\Trip;
 use App\SpeedTracker\SpeedTracker;
@@ -17,6 +18,7 @@ use App\Support\UpdatesItself;
 use App\Tasks\CheckForUpdate;
 use App\Tasks\LookUpSpeedLimit;
 use App\Tasks\PlanRoute;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -417,6 +419,22 @@ class Speedometer extends NativeComponent
         if (Cache::pull(self::OPEN_HUD_KEY)) {
             $this->isHudMode = true;
         }
+    }
+
+    /**
+     * Saved home and work, for one-tap directions.
+     *
+     * @return Collection<int, SavedPlace>
+     */
+    #[Computed]
+    public function shortcuts(): Collection
+    {
+        return SavedPlace::whereIn('kind', ['home', 'work'])->orderBy('kind')->get();
+    }
+
+    public function goToPlace(int $placeId): void
+    {
+        $this->navigate("/navigate/{$placeId}");
     }
 
     public function openNavigate(): void

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Icons\Android;
+use App\Icons\Ios;
 use App\Models\Concerns\BelongsToVehicle;
 use Database\Factories\ExpenseFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -52,6 +54,24 @@ class Expense extends Model
     protected function categoryLabel(): Attribute
     {
         return Attribute::get(fn (): string => self::CATEGORIES[$this->category] ?? self::CATEGORIES['other']);
+    }
+
+    /**
+     * @return array{ios: Ios, android: Android}
+     */
+    public static function icon(string $category): array
+    {
+        return match ($category) {
+            'oil_change' => ['ios' => Ios::OilcanFill, 'android' => Android::OilBarrel],
+            'service' => ['ios' => Ios::WrenchAndScrewdriver, 'android' => Android::CarRepair],
+            'tyres' => ['ios' => Ios::Tirepressure, 'android' => Android::TireRepair],
+            'repair' => ['ios' => Ios::HammerFill, 'android' => Android::Handyman],
+            'insurance' => ['ios' => Ios::ShieldFill, 'android' => Android::Shield],
+            'tax' => ['ios' => Ios::DocTextFill, 'android' => Android::ReceiptLong],
+            'wash' => ['ios' => Ios::Sparkles, 'android' => Android::LocalCarWash],
+            'parking' => ['ios' => Ios::ParkingsignCircle, 'android' => Android::LocalParking],
+            default => ['ios' => Ios::TagFill, 'android' => Android::Sell],
+        };
     }
 
     /**

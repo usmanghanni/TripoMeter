@@ -32,7 +32,7 @@ it('keeps the configured zone when the build cannot tell or names an unknown one
 it('shows trip times on the phone clock without changing what is stored', function () {
     $trip = Trip::factory()->create(['started_at' => '2026-10-15 20:00:00', 'ended_at' => '2026-10-15 20:30:00']);
 
-    Native::test(TripList::class)->assertSee('Today')->assertSee('01:00 – 01:30');
+    Native::test(TripList::class)->assertElement('list_section', fn (array $node) => str_starts_with($node['props']['header'], 'Today'))->assertSee('01:00 – 01:30');
     Native::test(TripDetail::class, ['id' => $trip->id])->assertSee('Fri 16 Oct 2026, 01:00 – 01:30');
 
     expect($trip->fresh()->started_at->toDateTimeString())->toBe('2026-10-15 20:00:00');

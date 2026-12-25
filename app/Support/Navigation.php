@@ -79,17 +79,24 @@ class Navigation
 
     public static function rememberLocation(float $latitude, float $longitude): void
     {
-        Cache::put(self::LOCATION_KEY, ['latitude' => $latitude, 'longitude' => $longitude], now()->addDay());
+        Cache::put(self::LOCATION_KEY, ['latitude' => $latitude, 'longitude' => $longitude, 'at' => now()->timestamp], now()->addDay());
     }
 
     /**
      * Where the phone last was, for planning from other screens.
      *
+     * @param  int|null  $maxAgeSeconds  ignore positions older than this
      * @return array{latitude: float, longitude: float}|null
      */
-    public static function lastLocation(): ?array
+    public static function lastLocation(?int $maxAgeSeconds = null): ?array
     {
-        return Cache::get(self::LOCATION_KEY);
+        $location = Cache::get(self::LOCATION_KEY);
+
+        if (! $location || ($maxAgeSeconds !== null && now()->timestamp - ($location['at'] ?? 0) > $maxAgeSeconds)) {
+            return null;
+        }
+
+        return ['latitude' => $location['latitude'], 'longitude' => $location['longitude']];
     }
 
     /**

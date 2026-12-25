@@ -18,6 +18,8 @@ use Native\Mobile\Edge\Element;
  * - follow: keep the arrow in view, turned to the direction of travel;
  *   otherwise the map fits what it shows
  * - interactive: pan, pinch and zoom buttons; when off, @press gets the tap
+ * - embedded: with interactive, inside a scrolling screen: one finger scrolls
+ *   the screen, two move the map
  * - appearance: "light", "dark" or "system"
  * - inset-top, inset-bottom: points covered by other content
  *
@@ -57,7 +59,7 @@ class TripMap extends Element
             }
         }
 
-        foreach (['follow', 'interactive'] as $name) {
+        foreach (['follow', 'interactive', 'embedded'] as $name) {
             $this->mapProps[$name] = (bool) ($attrs[$name] ?? false);
         }
 

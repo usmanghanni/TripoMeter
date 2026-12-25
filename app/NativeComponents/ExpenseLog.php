@@ -3,6 +3,7 @@
 namespace App\NativeComponents;
 
 use App\Models\Expense;
+use App\Support\Appearance;
 use App\Support\LocalTime;
 use App\Support\Odometer;
 use App\Support\OilChange;
@@ -33,6 +34,15 @@ class ExpenseLog extends NativeComponent
     public function expenses(): Collection
     {
         return Expense::forVehicle()->orderByDesc('spent_on')->orderByDesc('id')->get();
+    }
+
+    /**
+     * @return Collection<string, Collection<int, Expense>>
+     */
+    #[Computed]
+    public function expensesByMonth(): Collection
+    {
+        return $this->expenses->groupBy(fn (Expense $expense): string => $expense->spent_on->format('F Y'));
     }
 
     /**
@@ -84,6 +94,6 @@ class ExpenseLog extends NativeComponent
 
     public function render(): View
     {
-        return view('native.expense-log');
+        return view('native.expense-log', ['accent' => Appearance::accentColour()]);
     }
 }

@@ -4,6 +4,7 @@ namespace App\NativeComponents;
 
 use App\Models\Setting;
 use App\Models\Trip;
+use App\Support\Appearance;
 use App\Support\LocalTime;
 use App\Support\NativeTrips;
 use App\Support\SwitchesVehicle;
@@ -101,6 +102,6 @@ class TripList extends NativeComponent
 
     public function render(): View
     {
-        return view('native.trip-list');
+        return view('native.trip-list', ['accent' => Appearance::accentColour()]);
     }
 }

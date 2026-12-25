@@ -24,7 +24,7 @@ it('lists finished trips and deletes them', function () {
 it('shows when a titled trip was driven', function () {
     Trip::factory()->create(['title' => 'Auto-recorded trip', 'started_at' => '2026-10-12 08:15:00', 'ended_at' => '2026-10-12 08:45:00']);
 
-    Native::test(TripList::class)->assertSee('Mon 12 Oct')->assertSee('08:15');
+    Native::test(TripList::class)->assertElement('list_section', fn (array $node) => str_starts_with($node['props']['header'], 'Mon 12 Oct'))->assertSee('08:15');
 });
 
 it('keeps counting hours in trips longer than a day', function () {

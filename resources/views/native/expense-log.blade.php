@@ -8,7 +8,7 @@
 {{-- The cards scroll with the expenses: together they can fill a small screen. --}}
 <column fill class="{{ $ui->screen() }}">
     <list class="w-full" transparent>
-        <column class="w-full gap-3 p-4">
+        <column class="w-full gap-3 px-4 pt-4">
             @include('native.partials.vehicle-switcher', ['vehicles' => $this->vehicles, 'currentVehicle' => $this->currentVehicle])
 
             @if ($this->oilChange)
@@ -49,25 +49,31 @@
                 </column>
             @endif
 
-            <button variant="primary" :ios-icon="Ios::Plus" :android-icon="Android::Add" @press="addExpense" class="w-full">Add expense</button>
+            <button variant="primary" size="lg" :ios-icon="Ios::Plus" :android-icon="Android::Add" @press="addExpense" class="w-full">Add expense</button>
         </column>
 
         @if ($this->expenses->isEmpty())
-            <column class="w-full items-center p-6">
-                <text class="text-center text-theme-on-surface-variant">No expenses yet. Add services, oil changes, tyres, insurance and more.</text>
-            </column>
-        @else
-            @foreach ($this->expenses as $expense)
-                <list-item
-                    :key="$expense->id"
-                    headline="{{ $expense->category_label }}{{ $expense->title ? ' · '.$expense->title : '' }}"
-                    supporting="{{ $expense->spent_on->format('D j M Y') }}{{ $expense->odometer_km ? ' · '.number_format($expense->odometer_km).' km' : '' }}"
-                    trailingText="{{ number_format($expense->amount, 2) }}"
-                    on-swipe-delete="deleteExpense({{ $expense->id }})"
-                    @press="openExpense({{ $expense->id }})"
-                    a11y-hint="Opens to edit. Swipe left to delete"
-                />
-            @endforeach
+            @include('native.partials.empty', ['ios' => Ios::WrenchAndScrewdriver, 'android' => Android::Build, 'title' => 'No expenses yet', 'detail' => 'Add services, oil changes, tyres, insurance and more.'])
         @endif
+
+        @foreach ($this->expensesByMonth as $month => $expenses)
+            <list-section :key="$month" header="{{ $month }}">
+                @foreach ($expenses as $expense)
+                    <list-item
+                        :key="$expense->id"
+                        :leadingIconIos="\App\Models\Expense::icon($expense->category)['ios']"
+                        :leadingIconAndroid="\App\Models\Expense::icon($expense->category)['android']"
+                        leadingIconColor="{{ $accent }}"
+                        headline="{{ $expense->title ?: $expense->category_label }}"
+                        supporting="{{ $expense->title ? $expense->category_label.' · ' : '' }}{{ $expense->spent_on->format('D j M') }}{{ $expense->odometer_km ? ' · '.number_format($expense->odometer_km).' km' : '' }}"
+                        trailingText="{{ number_format($expense->amount, 2) }}"
+                        on-swipe-delete="deleteExpense({{ $expense->id }})"
+                        @press="openExpense({{ $expense->id }})"
+                        a11y-hint="Opens to edit. Swipe left to delete"
+                    />
+                @endforeach
+            </list-section>
+        @endforeach
+        <column class="h-6 w-full" />
     </list>
 </column>

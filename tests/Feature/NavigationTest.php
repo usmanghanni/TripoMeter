@@ -170,7 +170,8 @@ it('shows a trip on a zoomable map', function () {
         ['latitude' => 0.0015, 'longitude' => 0.0, 'speed' => 5.0, 'accuracy' => 5, 'timestamp' => $start + 16_000],
     ]);
 
-    Native::visit("/trips/{$trip->id}")->assertElement('trip_map')->tap('Open map')->assertNavigatedTo("/trips/{$trip->id}/map");
+    Native::visit("/trips/{$trip->id}")->assertElement('trip_map', fn (array $node) => $node['props']['interactive'] === true && $node['props']['embedded'] === true)
+        ->tap('Full screen')->assertNavigatedTo("/trips/{$trip->id}/map");
 
     Native::test(RouteMap::class, ['id' => $trip->id])->assertElement('trip_map', function (array $node): bool {
         $segments = json_decode($node['props']['segments'], true);

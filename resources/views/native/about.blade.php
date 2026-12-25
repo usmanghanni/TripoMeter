@@ -34,11 +34,11 @@
         </column>
 
         <column class="{{ $ui->card() }} gap-1">
-            <list-item headline="Website" @press="openLink('website')" />
-            <list-item headline="Privacy policy" @press="openLink('privacy')" />
-            <list-item headline="Source code" supporting="Open source under the MIT licence" @press="openLink('source')" />
-            <list-item headline="Licence" supporting="MIT" @press="openLink('license')" />
-            <list-item headline="All releases" @press="openLink('releases')" />
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::Globe, 'android' => \App\Icons\Android::Public, 'title' => 'Website', 'detail' => '', 'action' => "openLink('website')"])
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::HandRaised, 'android' => \App\Icons\Android::PrivacyTip, 'title' => 'Privacy policy', 'detail' => '', 'action' => "openLink('privacy')"])
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::ChevronLeftForwardslashChevronRight, 'android' => \App\Icons\Android::Code, 'title' => 'Source code', 'detail' => 'Open source under the MIT licence', 'action' => "openLink('source')"])
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::DocText, 'android' => \App\Icons\Android::Description, 'title' => 'Licence', 'detail' => 'MIT', 'action' => "openLink('license')"])
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::ArrowDownCircle, 'android' => \App\Icons\Android::NewReleases, 'title' => 'All releases', 'detail' => '', 'action' => "openLink('releases')"])
         </column>
 
         <column class="{{ $ui->card() }} gap-2">

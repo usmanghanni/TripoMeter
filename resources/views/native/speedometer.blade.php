@@ -83,6 +83,14 @@
                     @endif
                 </row>
 
+                @if (! $this->navigation && $this->shortcuts->isNotEmpty())
+                    <row class="w-full gap-2">
+                        @foreach ($this->shortcuts as $place)
+                            <button variant="secondary" :ios-icon="\App\Models\SavedPlace::icon($place->kind)['ios']" :android-icon="\App\Models\SavedPlace::icon($place->kind)['android']" @press="goToPlace({{ $place->id }})" a11y-label="Navigate to {{ $place->title }}" class="flex-1">{{ $place->title }}</button>
+                        @endforeach
+                    </row>
+                @endif
+
                 @if ($errorMessage)
                     <row class="{{ $ui->notice() }} items-center gap-3">
                         <icon :ios="Ios::ExclamationmarkTriangle" :android="Android::Warning" :size="22" class="text-theme-destructive" />

@@ -68,10 +68,10 @@
         </column>
 
         <column class="{{ $ui->card() }} gap-1">
-            <list-item headline="Vehicles" supporting="{{ $vehicleLabel }}" @press="openVehicles" a11y-hint="Add vehicles, tank sizes and oil change intervals" />
-            <list-item headline="Export a backup" supporting="A file with your trips, fuel and expenses" @press="openExport" />
-            <list-item headline="Import a backup" supporting="Bring them back on this or another phone" @press="openImport" />
-            <list-item headline="About {{ config('app.name') }}" supporting="Version, updates, licence and privacy policy" @press="openAbout" />
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::CarFill, 'android' => \App\Icons\Android::DirectionsCar, 'title' => 'Vehicles', 'detail' => $vehicleLabel, 'action' => "openVehicles", 'hint' => 'Add vehicles, tank sizes and oil change intervals'])
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::SquareAndArrowUp, 'android' => \App\Icons\Android::FileDownload, 'title' => 'Export a backup', 'detail' => 'A file with your trips, fuel and expenses', 'action' => "openExport"])
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::ArrowDownDoc, 'android' => \App\Icons\Android::FileUpload, 'title' => 'Import a backup', 'detail' => 'Bring them back on this or another phone', 'action' => "openImport"])
+            @include('native.partials.link-row', ['ios' => \App\Icons\Ios::InfoCircle, 'android' => \App\Icons\Android::Info, 'title' => 'About '.config('app.name'), 'detail' => 'Version, updates, licence and privacy policy', 'action' => "openAbout"])
         </column>
     </column>
     </scroll-view>

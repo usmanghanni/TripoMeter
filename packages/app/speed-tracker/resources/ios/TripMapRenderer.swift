@@ -12,6 +12,7 @@ private struct TripMapState: Equatable {
     var heading: Double?
     var follow = false
     var interactive = false
+    var embedded = false
     var insetTop: CGFloat = 0
     var insetBottom: CGFloat = 0
 
@@ -42,6 +43,7 @@ struct TripMapRenderer: View {
             heading: Double(props.getString("heading")),
             follow: props.getBool("follow"),
             interactive: props.getBool("interactive"),
+            embedded: props.getBool("embedded"),
             insetTop: CGFloat(props.getFloat("inset_top")),
             insetBottom: CGFloat(props.getFloat("inset_bottom"))
         )
@@ -337,12 +339,21 @@ private struct TripMapView: UIViewRepresentable {
         return map
     }
 
+    /// Inside a scrolling screen, dragging the map takes two fingers.
+    private static func leaveOneFingerToTheScreen(_ view: UIView) {
+        for case let pan as UIPanGestureRecognizer in view.gestureRecognizers ?? [] {
+            pan.minimumNumberOfTouches = 2
+        }
+        view.subviews.forEach(leaveOneFingerToTheScreen)
+    }
+
     func updateUIView(_ map: MKMapView, context: Context) {
         map.overrideUserInterfaceStyle = dark ? .dark : .light
         map.isScrollEnabled = state.interactive
         map.isZoomEnabled = state.interactive
         map.isRotateEnabled = state.interactive
         map.isPitchEnabled = state.interactive
+        if state.embedded { Self.leaveOneFingerToTheScreen(map) }
         controller.show(state, on: map, isMoved: isMoved)
     }
 }

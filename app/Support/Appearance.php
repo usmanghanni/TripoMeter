@@ -85,6 +85,15 @@ class Appearance
     }
 
     /**
+     * The accent as it shows on the page now, for native props that take a
+     * colour rather than a class.
+     */
+    public static function accentColour(): string
+    {
+        return (string) Theme::get((isDark() ? 'dark' : 'light').'.primary', self::ACCENTS['teal']['light']['primary']);
+    }
+
+    /**
      * Primary colours for an accent, darkened or lightened as needed so text
      * on them, and the colour itself on the page, stays readable.
      *
@@ -173,6 +182,7 @@ class Appearance
                 'surface' => $wash(0.08),
                 'surface-variant' => $wash(0.16),
                 'on-surface-variant' => $glassText,
+                'outline' => $wash($isDark ? 0.45 : 0.6),
                 'card' => $isDark ? '#FFFFFF1F' : '#FFFFFFA8',
                 'card-border' => $isDark ? '#FFFFFF33' : '#FFFFFFD9',
                 'tint' => $readableWash(0.3, $glassText),

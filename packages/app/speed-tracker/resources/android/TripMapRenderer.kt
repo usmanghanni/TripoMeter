@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -224,6 +225,14 @@ private class TripMapController(context: Context, private val onMoved: (Boolean)
         // A texture, not a surface: it clips to rounded cards and scrolls cleanly.
         mapView = MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true))
         mapView.onCreate(null)
+        // Inside a scrolling screen one finger scrolls it; from the second
+        // finger on the gesture belongs to the map.
+        mapView.setOnTouchListener { view, event ->
+            if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                view.parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            false
+        }
         mapView.addOnDidFailLoadingMapListener { useBlankStyle() }
         mapView.getMapAsync { ready ->
             if (isDestroyed) {

@@ -1,12 +1,14 @@
 @php
     $ui = \App\Support\UiStyle::current();
 @endphp
+@use('App\Icons\Ios')
+@use('App\Icons\Android')
 @use('App\Support\LocalTime')
 @use('App\Support\TripTimeline')
 
 <column fill class="{{ $ui->screen() }}">
     <list class="w-full" transparent>
-        <column class="w-full gap-3 px-5 pb-2 pt-3">
+        <column class="w-full gap-3 px-4 pt-4">
             @include('native.partials.vehicle-switcher', ['vehicles' => $this->vehicles, 'currentVehicle' => $this->currentVehicle])
 
             @if ($this->trips->isNotEmpty())
@@ -26,21 +28,23 @@
         @endif
 
         @foreach ($this->tripsByDay as $date => $trips)
-            <row class="w-full items-end justify-between px-5 pb-1 pt-4">
-                <text class="text-base font-bold text-theme-on-surface">{{ $this->dayLabel($date) }}</text>
-                <text class="text-sm text-theme-on-surface-variant">{{ number_format($this->settings->distance($trips->sum('distance_m')), 1) }} {{ $this->settings->distanceUnit() }}</text>
-            </row>
-            @foreach ($trips as $trip)
-                <list-item
-                    :key="$trip->id"
-                    headline="{{ $trip->title ?: LocalTime::of($trip->started_at)->format('H:i').' – '.LocalTime::of($trip->ended_at)->format('H:i') }}"
-                    supporting="{{ $trip->title ? LocalTime::of($trip->started_at)->format('H:i').' · ' : '' }}{{ $trip->duration_label }} · avg {{ number_format($this->settings->speed($trip->average_speed_mps), 0) }}, max {{ number_format($this->settings->speed($trip->max_speed_mps), 0) }} {{ $this->settings->speedUnit() }}"
-                    trailingText="{{ number_format($this->settings->distance($trip->distance_m), 2) }} {{ $this->settings->distanceUnit() }}"
-                    on-swipe-delete="deleteTrip({{ $trip->id }})"
-                    @press="openTrip({{ $trip->id }})"
-                    a11y-hint="Opens trip details. Swipe left to delete"
-                />
-            @endforeach
+            <list-section :key="$date" header="{{ $this->dayLabel($date) }} · {{ number_format($this->settings->distance($trips->sum('distance_m')), 1) }} {{ $this->settings->distanceUnit() }}">
+                @foreach ($trips as $trip)
+                    <list-item
+                        :key="$trip->id"
+                        :leadingIconIos="Ios::CarFill"
+                        :leadingIconAndroid="Android::DirectionsCar"
+                        leadingIconColor="{{ $accent }}"
+                        headline="{{ $trip->title ?: LocalTime::of($trip->started_at)->format('H:i').' – '.LocalTime::of($trip->ended_at)->format('H:i') }}"
+                        supporting="{{ $trip->title ? LocalTime::of($trip->started_at)->format('H:i').' · ' : '' }}{{ TripTimeline::shortDuration((int) $trip->started_at->diffInSeconds($trip->ended_at)) }} · avg {{ number_format($this->settings->speed($trip->average_speed_mps), 0) }}, max {{ number_format($this->settings->speed($trip->max_speed_mps), 0) }} {{ $this->settings->speedUnit() }}"
+                        trailingText="{{ number_format($this->settings->distance($trip->distance_m), 2) }} {{ $this->settings->distanceUnit() }}"
+                        on-swipe-delete="deleteTrip({{ $trip->id }})"
+                        @press="openTrip({{ $trip->id }})"
+                        a11y-hint="Opens trip details. Swipe left to delete"
+                    />
+                @endforeach
+            </list-section>
         @endforeach
+        <column class="h-6 w-full" />
     </list>
 </column>

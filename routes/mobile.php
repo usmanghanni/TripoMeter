@@ -11,6 +11,7 @@ use App\NativeComponents\FuelLog;
 use App\NativeComponents\ImportData;
 use App\NativeComponents\Look;
 use App\NativeComponents\Navigate;
+use App\NativeComponents\PlaceForm;
 use App\NativeComponents\RouteMap;
 use App\NativeComponents\Settings;
 use App\NativeComponents\Speedometer;
@@ -27,6 +28,8 @@ Route::nativeGroup(TabsLayout::class, function () {
     Route::native('/trips/{id}', TripDetail::class);
     Route::native('/trips/{id}/map', RouteMap::class);
     Route::native('/navigate', Navigate::class);
+    Route::native('/navigate/{place}', Navigate::class);
+    Route::native('/places/{id}', PlaceForm::class);
     Route::native('/stats', Stats::class);
     Route::native('/fuel', FuelLog::class);
     Route::native('/fuel/add', FuelFillForm::class);

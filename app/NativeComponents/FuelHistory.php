@@ -3,6 +3,7 @@
 namespace App\NativeComponents;
 
 use App\Models\FuelFill;
+use App\Support\Appearance;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Native\Mobile\Attributes\Computed;
@@ -25,6 +26,15 @@ class FuelHistory extends NativeComponent
     public function fills(): Collection
     {
         return FuelFill::forVehicle()->orderByDesc('odometer_km')->get();
+    }
+
+    /**
+     * @return Collection<string, Collection<int, FuelFill>>
+     */
+    #[Computed]
+    public function fillsByMonth(): Collection
+    {
+        return $this->fills->groupBy(fn (FuelFill $fill): string => $fill->filled_on->format('F Y'));
     }
 
     /**
@@ -55,6 +65,6 @@ class FuelHistory extends NativeComponent
 
     public function render(): View
     {
-        return view('native.fuel-history');
+        return view('native.fuel-history', ['accent' => Appearance::accentColour()]);
     }
 }

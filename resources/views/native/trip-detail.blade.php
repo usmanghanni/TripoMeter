@@ -14,13 +14,15 @@
                     <text class="w-full text-base font-bold text-theme-on-surface">Route by speed</text>
                     <native:trip-map
                         :key="'trip-map'"
-                        class="h-[260] w-full"
+                        class="h-[300] {{ $ui->media() }}"
                         :segments="$this->mapSegments"
-                        @press="openMap"
-                        a11y-label="Map of the route, coloured by speed. Opens full screen"
+                        :interactive="true"
+                        :embedded="true"
+                        a11y-label="Map of the route, coloured by speed. Pinch to zoom"
                     />
+                    <text class="w-full text-xs text-theme-on-surface-variant">Pinch to zoom, move the map with two fingers.</text>
                     <row class="w-full gap-2">
-                        <button variant="secondary" @press="openMap" a11y-hint="Full screen, with zoom" class="flex-1">Open map</button>
+                        <button variant="secondary" @press="openMap" class="flex-1">Full screen</button>
                         <button variant="ghost" @press="openRouteInMaps" a11y-hint="Opens the route in Google Maps" class="flex-1">Google Maps</button>
                     </row>
                 </column>
@@ -105,10 +107,13 @@
                 </column>
             @endif
 
-            <outlined-text-input label="Title" native:model="title" placeholder="e.g. Office commute" />
-            <outlined-text-input label="Notes" native:model="notes" multiline :minLines="3" />
+            <column class="{{ $ui->card() }} gap-3">
+                <text class="text-base font-bold text-theme-on-surface">Title and notes</text>
+                <outlined-text-input label="Title" native:model="title" placeholder="e.g. Office commute" />
+                <outlined-text-input label="Notes" native:model="notes" multiline :minLines="3" />
+            </column>
 
-            <button variant="primary" @press="save" class="w-full">Save</button>
+            <button variant="primary" size="lg" @press="save" class="w-full">Save</button>
             <button variant="destructive" @press="confirmDelete" class="w-full">Delete trip</button>
         </column>
     @endif
